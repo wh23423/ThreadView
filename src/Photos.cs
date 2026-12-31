@@ -11,12 +11,12 @@ public partial class Shell {
     static readonly HttpClient photos=new(new HttpClientHandler{
         AllowAutoRedirect=false,UseCookies=false,MaxConnectionsPerServer=4
     }){Timeout=TimeSpan.FromSeconds(12),MaxResponseContentBufferSize=10*1024*1024};
-    static async Task<BitmapSource?> LoadPicture(string address,int width,CancellationToken token){
+    static async Task<BitmapSource?> LoadPicture(string address,int width,CancellationToken token,bool transparent=false){
         if(!Uri.TryCreate(address,UriKind.Absolute,out var u)||u.Scheme!="https"||!u.IsDefaultPort||
            !u.Host.EndsWith(".hdslb.com",StringComparison.OrdinalIgnoreCase)||!u.AbsolutePath.StartsWith("/bfs/")||
            u.UserInfo!=""||u.Query!=""||u.Fragment!="")return null;
         try{
-            string url=u.GetLeftPart(UriPartial.Path)+"@"+width+"w_"+width+"h.jpg";
+            string url=u.GetLeftPart(UriPartial.Path)+"@"+width+"w_"+width+"h"+(transparent?".png":".jpg");
             using var request=new HttpRequestMessage(HttpMethod.Get,url);
             request.Headers.Referrer=new Uri(Site.Home);
             using var response=await photos.SendAsync(request,token);
@@ -72,6 +72,7 @@ public partial class Shell {
         };
         return panel;
     }
+    bool showingEmote;
     int photoIndex;
     string[] album=[];
     CancellationTokenSource? photoLoad;
@@ -79,8 +80,10 @@ public partial class Shell {
     void ClosePhotos(){
         if(!ViewingPhotos)return;
         photoLoad?.Cancel();photoLoad?.Dispose();photoLoad=null;
-        PhotoOverlay.Visibility=No;LargePhoto.Source=null;album=[];UpdateTravel();
-        Feed.Focus();
+        PhotoOverlay.Visibility=No;LargePhoto.Source=null;album=[];showingEmote=false;UpdateTravel();
+        if(threadOpen)ThreadScroll.Focus();
+        else if(CreatorActive)CreatorScroll.Focus();
+        else Feed.Focus();
     }
     void PhotoCloseClick(object s,RoutedEventArgs e)=>ClosePhotos();
     void PrevPhoto(object s,RoutedEventArgs e)=>ShowPhoto(photoIndex-1);
@@ -93,8 +96,9 @@ public partial class Shell {
         photoIndex=index;PhotoOverlay.Visibility=Yes;PhotoClose.Focus();UpdateTravel();
         PhotoPrev.Visibility=index>0?Yes:No;PhotoNext.Visibility=index+1<album.Length?Yes:No;
         PhotoPosition.Text=$"{index+1}  /  {album.Length}";
+        LargePhoto.MaxHeight=LargePhoto.MaxWidth=showingEmote?320:double.PositiveInfinity;
         LargePhoto.Source=null;PhotoMessage.Text="正在加载…";PhotoRetry.Visibility=No;
-        var image=await LoadPicture(album[index],1920,token);
+        var image=await LoadPicture(album[index],showingEmote?384:1920,token,showingEmote);
         if(token.IsCancellationRequested||closed)return;
         LargePhoto.Source=image;PhotoMessage.Text=image==null?"图片暂时无法加载":"";
         PhotoRetry.Visibility=image==null?Yes:No;

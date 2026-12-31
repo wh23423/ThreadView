@@ -26,7 +26,7 @@ public partial class Shell {
     }
     void ResetVisits(){
         past.Clear();ahead.Clear();ClosePhotos();UpdateTravel();
-        stats.Clear();creatorCache.Clear();statToken++;
+        stats.Clear();creatorCache.Clear();reactions.Clear();statToken++;
     }
     void RememberVisit(){
         if(traveling||!ready||covered||closed)return;

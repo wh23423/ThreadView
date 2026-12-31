@@ -55,17 +55,54 @@
    obs.observe(document.head,{childList:true});return true;
  }
  const val=(node,s)=>node?.shadowRoot?.querySelector(s)?.textContent?.trim()||'';
+ function imageUrl(raw){
+   if(typeof raw!=='string'||!raw)return '';
+   try{
+     const u=new URL(raw,location.href);
+     if(!['http:','https:'].includes(u.protocol)||!/^i\d+\.hdslb\.com$/.test(u.hostname)||!u.pathname.startsWith('/bfs/'))return '';
+     return 'https://'+u.hostname+u.pathname.split('@')[0];
+   }catch{return '';}
+ }
  function toComment(el,source){
    const data=el?.data||source||{}, actions=pick(el,'bili-comment-action-buttons-renderer');
+   const content=data.content||source?.content||{};
+   const pictures=new Set(), emotes=new Map();
+   for(const pic of Array.isArray(content.pictures)?content.pictures:[]){
+     const url=imageUrl(pic.img_src||pic.url);
+     if(url)pictures.add(url);
+   }
+   if(!pictures.size){
+     const container=pick(el,'bili-comment-pictures-renderer')?.shadowRoot;
+     for(const node of container?.querySelectorAll('img,bili-image')||[]){
+       const img=node.shadowRoot?.querySelector('img')||node;
+       const url=imageUrl(img.currentSrc||img.src||img.dataset.src);
+       if(url)pictures.add(url);
+     }
+   }
+   const rich=pick(el,'bili-rich-text');
+   const rendered=pick(rich,'#contents');
+   const copy=content.message&&content.emote?null:rendered?.cloneNode(true);
+   for(const img of copy?.querySelectorAll('img')||[]){
+     const name=img.alt||img.title||'',url=imageUrl(img.src||img.dataset.src);
+     if(name&&url)emotes.set(name,url);
+     img.replaceWith(name);
+   }
+   for(const [name,emote] of Object.entries(content.emote||{})){
+     const url=imageUrl(emote?.url);
+     if(name&&url)emotes.set(name,url);
+   }
+   const message=(content.message||copy?.textContent||'').slice(0,6000);
    return {Name:val(pick(el,'bili-comment-user-info'),'#user-name')||data.member?.uname||'用户',
-     Body:(data.content?.message||val(pick(el,'bili-rich-text'),'#contents')||'[图片]').slice(0,6000),
+     Body:message||(!pictures.size?'[图片]':''),Pictures:[...pictures].slice(0,18),
+     Emotes:Object.fromEntries([...emotes].filter(([name])=>message.includes(name)).slice(0,80)),
      Time:val(actions,'#pubdate'),Likes:val(actions,'#count')||String(data.like||0)};
  }
  const List=all.map((thread,i)=>{
    const msg=pick(thread,'bili-comment-renderer');
    const group=pick(thread,'bili-comment-replies-renderer');
-   const kids=[...group?.shadowRoot?.querySelectorAll('bili-comment-reply-renderer')||[]].map(x=>toComment(x));
    const data=thread.data||{};
+   const kids=[...group?.shadowRoot?.querySelectorAll('bili-comment-reply-renderer')||[]].map((x,j)=>
+     toComment(x,x.data?.rpid?data.replies?.find(r=>r.rpid===x.data.rpid):data.replies?.[j]));
    if(!kids.length&&data.replies)for(const child of data.replies)kids.push(toComment(null,child));
    return {Index:i,Top:toComment(msg,data),Children:kids,Total:Math.max(Number(data.rcount||0),kids.length),Pinned:!!pick(msg,'#top')};
  });

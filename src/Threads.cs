@@ -2,9 +2,13 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Documents;
+using System.Text.RegularExpressions;
 namespace ThreadView;
 
-internal record Remark(string Name,string Body,string Time,string Likes);
+internal record Remark(string Name,string Body,string Time,string Likes,string[]? Pictures=null,
+    Dictionary<string,string>? Emotes=null);
 internal record Conversation(int Index,Remark Top,Remark[] Children,int Total,bool Pinned);
 internal record ThreadData(Conversation[] List,string Count,bool End,bool Limit);
 
@@ -76,14 +80,54 @@ public partial class Shell{
         var b=new Button{Content=label,FontSize=12,Padding=new Thickness(6,4,6,4)};
         b.SetResourceReference(ForegroundProperty,"Blue");b.Click+=(_,_)=>run();return b;
     }
+    // Repeated reactions and expanded replies can share a small decoded icon.
+    readonly Dictionary<string,Task<BitmapSource?>> reactions=new();
+    async Task<BitmapSource?> ReactionIcon(string url){
+        if(!reactions.TryGetValue(url,out var pending)){
+            if(reactions.Count>=150)reactions.Remove(reactions.Keys.First());
+            reactions[url]=pending=LoadPicture(url,96,CancellationToken.None,true);
+        }
+        var icon=await pending;
+        if(icon==null&&reactions.GetValueOrDefault(url)==pending)reactions.Remove(url);
+        return icon;
+    }
+    TextBlock CommentBody(Remark item){
+        var text=Text("","Ink",13);
+        text.FontFamily=new FontFamily("Cascadia Mono, Consolas, Microsoft YaHei UI, Segoe UI Emoji");
+        text.TextWrapping=TextWrapping.Wrap;text.Margin=new(2,6,3,4);text.LineHeight=23;
+        int start=0;
+        if(item.Emotes is {Count:>0} emotes){
+            foreach(Match match in Regex.Matches(item.Body,@"\[[^\[\]\r\n]{1,100}\]")){
+                if(!emotes.TryGetValue(match.Value,out var url))continue;
+                if(match.Index>start)text.Inlines.Add(new Run(item.Body[start..match.Index]));
+                var button=new Button{Content=match.Value,ToolTip=match.Value,Padding=new(1,0,1,0),
+                    FontSize=12,MinWidth=20,Height=22,Cursor=System.Windows.Input.Cursors.Hand};
+                button.Loaded+=async (_,_)=>{
+                    if(button.Content is Image)return;
+                    var icon=await ReactionIcon(url);
+                    if(icon!=null&&button.IsLoaded)
+                        button.Content=new Image{Source=icon,Width=21,Height=21,Stretch=Stretch.Uniform};
+                };
+                button.Click+=(_,_)=>{showingEmote=true;album=[url];ShowPhoto(0);};
+                text.Inlines.Add(new InlineUIContainer(button){BaselineAlignment=BaselineAlignment.Center});
+                start=match.Index+match.Length;
+            }
+        }
+        if(start<item.Body.Length)text.Inlines.Add(new Run(item.Body[start..]));
+        return text;
+    }
     StackPanel MessageView(Remark item,bool nested,bool pinned=false){
         var stack=new StackPanel{Margin=new Thickness(nested?15:2,10,3,3)};
         var top=Text("","Muted",12);
         Token(top,nested?"↳ ":"// ","Note");Token(top,item.Name,"Blue");
         if(pinned)Token(top,"  置顶","Method");
         stack.Children.Add(top);
-        var body=Text(item.Body,"Ink",13);body.TextWrapping=TextWrapping.Wrap;body.Margin=new(2,6,3,4);body.LineHeight=21;
-        stack.Children.Add(body);
+        if(item.Body.Length>0)stack.Children.Add(CommentBody(item));
+        if(item.Pictures is {Length:>0}){
+            var gallery=PostDetail("",item.Pictures,2);
+            gallery.Visibility=Yes;
+            stack.Children.Add(gallery);
+        }
         stack.Children.Add(Text(item.Time+(item.Likes=="0"?"":"   ·   "+item.Likes+" 赞"),"Muted",11));return stack;
     }
     void RenderComments(){
