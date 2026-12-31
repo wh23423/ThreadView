@@ -71,7 +71,7 @@ public partial class Shell {
     void HistoryLogin(){
         if(authenticated){ResetVisits();recent.Clear();History.Children.Clear();}
         AccountState(false);library=new();
-        Rows.Children.Clear();EndCode.Children.Clear();RenderSource();
+        ResetHistoryRows();Rows.Children.Clear();EndCode.Children.Clear();RenderSource();
         ShelfError("登录后查看历史记录","请从左下角登录 B 站，再打开历史记录。");
     }
     void DrawWatchHistory(){
@@ -84,12 +84,16 @@ public partial class Shell {
         var items=library.Items.Where(x=>x.Watch!=null&&(!filterSubset||!x.Watch.Done)&&
             (x.Title+" "+x.Author+" "+x.Body+" P"+x.Watch.Page).Contains(term,StringComparison.CurrentCultureIgnoreCase)).ToArray();
         FileStart("history","历史记录","resume",items.Length);
-        foreach(var item in items){
+        historyClips=items.Select(item=>{
             var mark=item.Watch!;
             var title=item.Title;
             if(item.Body.Length>0&&item.Body!=title)title+=" · "+item.Body;
-            var clip=new Clip(title,item.Author,mark.Label,item.Url,mark);
-            RecordLine("resume",title,item.Author,clip.Time,()=>Open(clip),WatchHint(clip),clip.Url,mark);
+            return new Clip(title,item.Author,mark.Label,item.Url,mark);
+        }).ToArray();
+        historyBase=number;
+        if(items.Length>0){
+            Rows.Children.Add(HistoryCanvas(Feed));
+            number+=items.Length;
         }
         if(items.Length==0)Rows.Children.Add(Text(library.Empty?
             "    // 暂无可播放的视频记录":"    // 当前列表没有匹配的记录","Note"));

@@ -12,6 +12,7 @@ public partial class Shell
     bool readingAudio;
     void StartAudio(){
         volumeTimer.Tick+=(_,_)=>{
+            CheckQueue();
             if(!readingAudio&&playing&&mediaReady&&!native&&CanSee&&Browser.IsVisible)
                 ReadVolume();
         };

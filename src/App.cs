@@ -11,6 +11,17 @@ internal static partial class MediaLink
 {
     [GeneratedRegex(@"^(BV[0-9a-zA-Z]{10}|av[0-9]{1,18})$", RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)]
     private static partial Regex Code();
+    internal static int Part(string url){
+        if(!Uri.TryCreate(url,UriKind.Absolute,out var uri))return 1;
+        var part=uri.Query.TrimStart('?').Split('&').FirstOrDefault(a=>a.StartsWith("p="));
+        return part!=null&&int.TryParse(part[2..],out int p)&&p is >0 and <=9999999?p:1;
+    }
+    internal static string PartKey(string url)=>Clean(url) is string normalized
+        ?normalized.Split('?')[0]+"?p="+Part(normalized):url;
+    internal static string At(string url,int page,int seconds=0){
+        var path=(Clean(url)??throw new ArgumentException("Invalid video URL")).Split('?')[0];
+        return path+"?p="+Math.Clamp(page,1,9999999)+(seconds>0?"&t="+Math.Min(seconds,9999999):"");
+    }
     public static string? Clean(string text){
         string id=text, args="";
         if(Uri.TryCreate(text,UriKind.Absolute,out var url)){

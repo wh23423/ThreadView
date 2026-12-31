@@ -34,6 +34,7 @@ public partial class Shell {
         var id=new Uri(clean).Segments.Last().Trim('/');
         void Update(Metrics? m){
             render(m);
+            if((scroll==SourceView||scroll==CreatorScroll)&&Masked){host.ToolTip=null;return;}
             var name=string.IsNullOrEmpty(m?.Title)?title:m.Title;
             host.ToolTip=new TextBlock{MaxWidth=415,TextWrapping=TextWrapping.Wrap,LineHeight=21,
                 Text=name+"\n发布 "+MetricDate(m)+"    播放 "+Exact(m?.Views)+"\n点赞 "+Exact(m?.Likes)+"    投币 "+Exact(m?.Coins)};
@@ -44,6 +45,14 @@ public partial class Shell {
     }
     void CodeStats(TextBlock t,Clip item,ScrollViewer scroll,FrameworkElement host){
         t.Tag=item;
+        QueueMenu(host,item);
+        TextBlock? hover=null;
+        if(scroll==SourceView&&Masked&&t.Parent is DockPanel panel){
+            panel.Children.Remove(t);
+            var holder=new Grid();holder.Children.Add(t);
+            hover=HoverComment(host,holder,t,item);
+            panel.Children.Add(holder);
+        }
         if(scroll==SourceView)t.Inlines.Add(new LineBreak());
         else if(t.Parent is DockPanel line){
             line.Height=double.NaN;line.MinHeight=23;t.TextWrapping=TextWrapping.Wrap;t.LineHeight=20;
@@ -59,6 +68,7 @@ public partial class Shell {
         }
         AttachStats(scroll,host,item.Url,item.Title,m=>{
             run.Text=(scroll==SourceView?"    // ":"  // ")+Summary(m);
+            if(hover!=null)hover.Text=CommentText(item,m)+"\n    // "+Summary(m);
             if(!Masked&&item.Title=="视频"&&!string.IsNullOrWhiteSpace(m?.Title))
                 if(t.Inlines.OfType<Run>().FirstOrDefault(x=>x.Tag as string=="video-title") is Run token)
                     token.Text=Quote(m.Title,39);

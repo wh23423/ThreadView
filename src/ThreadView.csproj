@@ -13,7 +13,7 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <Version>0.12.1</Version>
+    <Version>0.13.0</Version>
     <ApplicationIcon>ThreadView.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

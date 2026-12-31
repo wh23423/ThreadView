@@ -119,6 +119,8 @@ static class PageScripts
         window.__tvHold=!show;
         if(!show){
             document.querySelectorAll('video,audio').forEach(v=>v.pause());
+            const video=document.querySelector('#bilibili-player video');
+            if(video)video.volume=volume;
             if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
         }else{
             if(!document.getElementById('threadview-focus'))return 'login';

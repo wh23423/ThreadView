@@ -1,5 +1,5 @@
 <Window x:Class="ThreadView.Shell" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
- Title="ThreadView · 0.12.1" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
+ Title="ThreadView · 0.13.0" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
  FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI" FontSize="14" Background="{DynamicResource SideBg}" Foreground="{DynamicResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" PreviewKeyDown="Keys">
  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="34" GlassFrameThickness="0" ResizeBorderThickness="6" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
  <Window.Resources>
@@ -168,6 +168,7 @@
         <Button x:Name="HotBtn" Style="{StaticResource Nav}" Click="Hot"/>
         <Button x:Name="DynBtn" Style="{StaticResource Nav}" Click="Dynamics"/>
         <Button x:Name="FavBtn" Style="{StaticResource Nav}" Click="Favorites"/>
+        <Button Style="{StaticResource Nav}" Click="BookmarksClick" ToolTip="分 P、时间点书签和待播队列"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE734;" FontSize="13"/><TextBlock Text="书签与队列"/></StackPanel></Button>
         <Button x:Name="WatchBtn" Style="{StaticResource Nav}" Click="WatchHistory" ToolTip="B 站观看历史"/>
         <Button Style="{StaticResource Nav}" Click="WorkspaceClick" Content="收起" Foreground="{DynamicResource Muted}"/>
        </StackPanel>
@@ -368,6 +369,11 @@
            </Grid>
           </Border>
           <TextBlock x:Name="VideoFormat" Style="{StaticResource Minor}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+          <UniformGrid Columns="3" Margin="0,13,0,0">
+           <Button Style="{StaticResource Pill}" Margin="0,0,4,0" Content="分 P" Click="PartsClick"/>
+           <Button Style="{StaticResource Pill}" Margin="2,0" Content="书签" Click="BookmarksClick"/>
+           <Button Style="{StaticResource Pill}" Margin="4,0,0,0" Content="待播" Click="QueueClick"/>
+          </UniformGrid>
           <Button x:Name="RetryVideoInfo" Visibility="Collapsed" HorizontalAlignment="Left" Padding="0,8" Foreground="{DynamicResource Link}" Click="RetryVideoInfoClick" Content="参数未完整加载，点击重试"/>
          </StackPanel>
         </ScrollViewer>
@@ -377,6 +383,37 @@
          <TextBlock Text="请在其他应用中打开此文件以查看" Foreground="{DynamicResource Soft}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
         </StackPanel>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="SourceView" Visibility="Collapsed"><StackPanel Margin="0,13,5,0" x:Name="SourceLines"/></ScrollViewer>
+        <DockPanel x:Name="PlaybackTools" Grid.RowSpan="2" Visibility="Collapsed" Background="{DynamicResource Paper}">
+         <DockPanel DockPanel.Dock="Top" Margin="9,7,6,6">
+          <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Content="&#xE8BB;" ToolTip="收起" Click="ToolsCloseClick"/>
+          <StackPanel Orientation="Horizontal">
+           <Button x:Name="PartsTab" Style="{StaticResource Pill}" Content="分 P" Click="PartsClick"/>
+           <Button x:Name="MarksTab" Style="{StaticResource Pill}" Content="书签" Margin="5,0" Click="BookmarksClick"/>
+           <Button x:Name="QueueTab" Style="{StaticResource Pill}" Content="待播" Click="QueueClick"/>
+          </StackPanel>
+         </DockPanel>
+         <StackPanel DockPanel.Dock="Top" Margin="12,2,12,5">
+          <Border x:Name="ToolInputBox" Background="{DynamicResource CodeBg}" CornerRadius="9" BorderBrush="{DynamicResource SurfaceLine}" BorderThickness="1" Padding="8,4">
+           <DockPanel>
+            <Button DockPanel.Dock="Right" x:Name="SaveMark" Content="保存" Foreground="{DynamicResource Link}" Click="SaveMarkClick"/>
+            <Grid>
+             <TextBox x:Name="ToolInput" MaxLength="120" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" TextChanged="ToolInputChanged" KeyDown="ToolInputKey"/>
+             <TextBlock Style="{StaticResource Minor}" Margin="2,0" VerticalAlignment="Center" IsHitTestVisible="False" x:Name="ToolHint"/>
+            </Grid>
+           </DockPanel>
+          </Border>
+          <UniformGrid x:Name="PartNavigation" Columns="3" Margin="0,6,0,0">
+           <Button x:Name="PreviousPart" Content="上一集" Click="PreviousClick"/>
+           <Button Content="当前集" Click="CurrentClick" Foreground="{DynamicResource Link}"/>
+           <Button x:Name="NextPart" Content="下一集" Click="NextClick"/>
+          </UniformGrid>
+          <CheckBox x:Name="AutoNext" Foreground="{DynamicResource Ink}" Content="播完自动播放下一条" IsChecked="False" Click="AutoNextClick"/>
+          <TextBlock x:Name="ToolsStatus" Margin="2,6,0,2" Style="{StaticResource Minor}" TextWrapping="Wrap"/>
+         </StackPanel>
+         <ScrollViewer x:Name="ToolsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="ToolRows" Margin="7,0,6,12"/>
+         </ScrollViewer>
+        </DockPanel>
        </Grid>
    <Border x:Name="Discussion" Grid.Row="1" Visibility="Collapsed" BorderBrush="{DynamicResource Line}" BorderThickness="0"  Padding="12,4,9,0">
     <DockPanel>

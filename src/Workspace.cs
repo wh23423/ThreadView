@@ -68,6 +68,10 @@ public partial class Shell
         OpenFile.ToolTip=sourceOn?"跳转到会话代码":"在文件资源管理器中定位程序";
         SourceView.Visibility=sourceOn?Yes:No;BinaryHint.Visibility=sourceOn?No:Yes;
         LayoutCreator();
+        if(ToolsOpen){
+            SourceView.Visibility=BinaryHint.Visibility=No;
+            TabLabel.Text=toolTab switch{ToolTab.Parts=>"parts.ts",ToolTab.Marks=>"timestamps.ts",_=>"queue.ts"};
+        }
         ArrangePreview();
         if(!right&&wide)wide=false;
         UpdateTravel();
@@ -117,6 +121,7 @@ public partial class Shell
     void LeftClick(object s,RoutedEventArgs e){leftOn=!leftOn;if(leftOn&&ShowPanel&&ActualWidth<1030)RightClick(s,e);wide=false;WindowLayout();}
     void RightClick(object s,RoutedEventArgs e){
         if(covered)return;
+        CloseTools();
         if(Docked){docked=false;rightOn=false;wide=false;CloseThreads();Header();return;}
         if(threadOpen){rightOn=false;ToggleComments(s,e);return;}
         if(!ShowPanel&&playing&&!native&&Talk.Visibility==Yes){ToggleComments(s,e);return;}
@@ -128,7 +133,7 @@ public partial class Shell
     }
     void ShowCode(object s,RoutedEventArgs e){
         if(covered)return;
-        HideVideoPanel();CloseCreator();
+        CloseTools();HideVideoPanel();CloseCreator();
         if(threadOpen)ToggleComments(s,e);
         
         if(!code)ToggleCode(s,e);
@@ -136,7 +141,7 @@ public partial class Shell
     }
     void ShowBinary(object s,RoutedEventArgs e){
         if(covered)return;
-        HideVideoPanel();CloseCreator();
+        CloseTools();HideVideoPanel();CloseCreator();
         if(threadOpen)ToggleComments(s,e);
         
         sourceOn=false;rightOn=true;WindowLayout();
@@ -169,13 +174,19 @@ public partial class Shell
                 CodeStats(txt,item,SourceView,link);
             }else SourceLines.Children.Add(line);
         }
+        if(historyClips.Length>0&&SourceLines.Children.Count>0)
+            SourceLines.Children.Insert(SourceLines.Children.Count-1,HistoryCanvas(SourceView));
     }
     void CopyValue(string? text){
         if(covered||string.IsNullOrWhiteSpace(text))return;
         try{Clipboard.SetText(text);Info("已复制到剪贴板");}catch{Info("无法访问剪贴板，请重试。");}
     }
-    string CodeText()=>string.Join(Environment.NewLine,Lines().Select(l=>
-        string.Concat(l.body.Inlines.OfType<Run>().Select(run=>run.Text))));
+    string CodeText(){
+        var lines=Lines().Select(l=>string.Concat(l.body.Inlines.OfType<Run>().Select(run=>run.Text))).ToList();
+        if(code&&historyClips.Length>0&&lines.Count>0)
+            lines.InsertRange(lines.Count-1,historyClips.Select((c,i)=>HistoryCall(c,i)+"  // "+c.Time));
+        return string.Join(Environment.NewLine,lines);
+    }
     void CopyCode(object s,RoutedEventArgs e){
         if(!code||blank||covered)return;
         CopyValue(CodeText());

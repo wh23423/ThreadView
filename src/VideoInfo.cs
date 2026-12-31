@@ -62,7 +62,11 @@ public partial class Shell {
             var number=Text(value,"Ink",12.5);
             number.TextAlignment=TextAlignment.Right;number.Margin=new(5,0,0,0);
             number.ToolTip=value;pair.Children.Add(number);
-            VideoNumbers.Children.Add(pair);
+            if(label=="分 P"){
+                var link=new Button{Content=pair,Padding=new(0),HorizontalContentAlignment=HorizontalAlignment.Stretch,ToolTip="查看分 P 与章节"};
+                caption.SetResourceReference(ForegroundProperty,"Link");
+                link.Click+=PartsClick;VideoNumbers.Children.Add(link);
+            }else VideoNumbers.Children.Add(pair);
         }
         Field("播放",Exact(m?.Views));Field("弹幕",Exact(m?.Danmaku));
         Field("点赞",Exact(m?.Likes));Field("投币",Exact(m?.Coins));

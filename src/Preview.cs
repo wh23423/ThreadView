@@ -30,10 +30,12 @@ public partial class Shell
             if(held)Conceal();
         };
     }
-    void BeginPreview(){
+    bool creatorSuspended;
+    double? savedCommentOffset,savedCreatorOffset;
+    void BeginPreview(bool? restoreHidden=null){
         previousSource=sourceOn;
         docked=preferences.StartDocked;
-        mini=sourceOn=true;hiddenPreview=holdDefault;
+        mini=sourceOn=true;hiddenPreview=restoreHidden??holdDefault;
         Notice.Visibility=No;
         RenderSource();
     }
@@ -42,9 +44,10 @@ public partial class Shell
         if(PressBtn.IsMouseCaptured)PressBtn.ReleaseMouseCapture();
     }
     void StopPreview(){
-        HideVideoPanel();CancelLookup();CancelGesture();previewEpoch++;previewError="";ReleaseHold();
+        CloseTools();HideVideoPanel();CancelLookup();CancelGesture();previewEpoch++;previewError="";ReleaseHold();
         if(mini)sourceOn=previousSource;
-        mini=hiddenPreview=mediaReady=false;
+        mini=hiddenPreview=mediaReady=creatorSuspended=false;
+        savedCommentOffset=savedCreatorOffset=null;
     }
     void ArrangePreview(){
         bool compact=CompactPlayer, error=previewError.Length>0;
@@ -69,10 +72,13 @@ public partial class Shell
     // Hide and mute before awaiting a page response.
     void Conceal(){
         if(!CompactPlayer||closed)return;
-        hiddenPreview=true;
-        if(CreatorActive)CloseCreator();
+        CloseTools();hiddenPreview=true;
+        if(CreatorActive){
+            savedCreatorOffset??=CreatorScroll.VerticalOffset;
+            creatorSuspended=true;
+        }
+        if(threadOpen)savedCommentOffset??=ThreadScroll.VerticalOffset;
         CancelGesture();ReadVolume();HideWeb();ReleaseHold();
-        if(threadOpen)CloseThreads();
         Header();
         if(mediaReady){ApplyMedia(false);ConfirmPause(previewEpoch);}
     }
@@ -84,6 +90,7 @@ public partial class Shell
         if(web==null||!mediaReady||!playing||native||closed||!Site.IsContent(web.Source))return;
         int epoch=++previewEpoch;
         bool show=CanSee;
+        if(show)creatorSuspended=false;
         string command=PageScripts.Preview+"("+
             (CompactPlayer?"true":"false")+","+(dim?"true":"false")+","+
             (show?"true":"false")+","+(play?"true":"false")+","+AudioArguments+","+(preferences.StretchVideo?"true":"false")+")";
@@ -94,7 +101,11 @@ public partial class Shell
                 Fail("需要登录或站点验证","请从左下角登录，或手动打开原网页完成验证。");return;
             }
             if(ok!="true")throw new InvalidOperationException();
-            if(show&&CanSee){Browser.Visibility=Yes;web.IsMuted=preferences.Mute||preferences.Volume==0;ApplyDanmaku();Header();}
+            if(show&&CanSee){Browser.Visibility=Yes;web.IsMuted=preferences.Mute||preferences.Volume==0;ApplyDanmaku();Header();
+                if(threadOpen&&savedCommentOffset is double y)ThreadScroll.ScrollToVerticalOffset(y);
+                if(CreatorActive&&savedCreatorOffset is double top)CreatorScroll.ScrollToVerticalOffset(top);
+                savedCreatorOffset=savedCommentOffset=null;
+            }
         }catch{
             if(epoch!=previewEpoch||closed||!mediaReady)return;
             HideWeb();mediaReady=false;
@@ -121,7 +132,7 @@ public partial class Shell
     }
     void BeginHold(bool mouse){
         if(!playing||native||covered||writing||held||web==null)return;
-        Small();held=hiddenPreview=true;mouseHeld=mouse;
+        CloseTools();Small();held=hiddenPreview=true;mouseHeld=mouse;
         if(mouse&&!PressBtn.CaptureMouse()){Conceal();return;}
         releaseTimer.Start();Header();ApplyMedia(true);
     }

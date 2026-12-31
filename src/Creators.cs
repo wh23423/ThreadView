@@ -53,16 +53,17 @@ public partial class Shell {
     }
     bool CreatorActive=>creatorMode!="";
     bool CreatorSearching=>creatorMode=="search";
-    bool CreatorToolbar=>CreatorActive||playing&&!native&&CanSee;
+    bool CreatorVisible=>CreatorActive&&!creatorSuspended;
+    bool CreatorToolbar=>CreatorVisible||playing&&!native&&CanSee;
 
     void LayoutCreator(){
         FileTools.Visibility=CreatorToolbar?No:Yes;
         CreatorTools.Visibility=CreatorToolbar?Yes:No;
-        CreatorPane.Visibility=CreatorActive?Yes:No;
+        CreatorPane.Visibility=CreatorVisible?Yes:No;
         if(VideoPanelOpen&&!CanInspectVideo)HideVideoPanel();
         if(VideoPanelOpen)BinaryHint.Visibility=SourceView.Visibility=No;
         CreatorPath.SetResourceReference(ForegroundProperty,VideoPanelOpen?"Link":"Ink");
-        if(CreatorActive){
+        if(CreatorVisible){
             BinaryHint.Visibility=SourceView.Visibility=No;
             if(!threadOpen)TabLabel.Text=CreatorSearching?"users.ts":creatorMode=="posts"?"activity.ts":"uploads.ts";
         }
@@ -91,6 +92,7 @@ public partial class Shell {
     }
     void CloseCreator(){
         if(!CreatorActive)return;
+        creatorSuspended=false;savedCreatorOffset=null;
         CancelCreator();creatorMode=creatorKey=creatorName="";
         creatorPopular=creatorLocal=creatorFromSearch=false;
         latestUploads=null;creatorHome=false;creatorPage=new();ForgetStats(CreatorScroll);CreatorRows.Children.Clear();CreatorQuery.Clear();
@@ -105,6 +107,7 @@ public partial class Shell {
     }
     void SearchCreators(object s,RoutedEventArgs e){
         if(covered||closed||!ready||writing)return;
+        CloseTools();creatorSuspended=false;savedCreatorOffset=null;
         if(!CreatorSearching)RememberVisit();
         if(threadOpen)CloseThreads();
         if(!CreatorSearching){

@@ -104,7 +104,7 @@ public partial class Shell : Window
         SuppressAudio();Browser.Visibility=Visibility.Hidden;
     }
     void Stop(){
-        CloseCreator();StopPreview();CloseThreads();generation++;HideWeb();
+        CancelShelfRequest();CloseCreator();StopPreview();CloseThreads();generation++;HideWeb();
         if(web!=null){web.Stop();web.Navigate("about:blank");}
         playing=native=busy=false;
     }
@@ -121,12 +121,12 @@ public partial class Shell : Window
     void Home(object? s=null,RoutedEventArgs? e=null){if(playing||native||personal||blank||CreatorActive||listUrl!=Site.Home)RememberVisit();keyword="";page=1;listUrl=Site.Home;LoadList();}
     void Hot(object s,RoutedEventArgs e){if(playing||native||personal||blank||CreatorActive||listUrl!=Popular)RememberVisit();keyword="";page=1;listUrl=Popular;LoadList();}
     void Search(int p,string? term=null){RememberVisit();keyword=term??keyword;page=p;listUrl="https://search.bilibili.com/video?keyword="+Uri.EscapeDataString(keyword)+(p==1?"":"&page="+p);LoadList();}
-    void PagePrev(object s,RoutedEventArgs e){if(CompactPlayer&&!personal&&keyword!=""&&page>1){Lookup(keyword,page-1);return;}if(CompactPlayer)GoBack();if(personal){ShelfPage(-1);return;}if(page>1)Search(page-1);}
+    void PagePrev(object s,RoutedEventArgs e){if(CompactPlayer&&!personal&&keyword!=""&&page>1){Lookup(keyword,page-1);return;}if(personal){ShelfPage(-1);return;}if(CompactPlayer)GoBack();if(page>1)Search(page-1);}
     async void PageNext(object s,RoutedEventArgs e){
         if(web==null||busy||covered)return;
         if(CompactPlayer&&!personal&&keyword!=""){Lookup(keyword,page+1);return;}
-        if(CompactPlayer)GoBack();
         if(personal){ShelfPage(1);return;}
+        if(CompactPlayer)GoBack();
         if(keyword!=""){Search(page+1);return;}
         if(!Site.IsContent(web.Source)||MediaLink.Clean(web.Source)!=null||web.Source=="about:blank"){
             // A video has replaced the original list page. Restore the listing before requesting more.
@@ -248,7 +248,7 @@ public partial class Shell : Window
     }
     void Remember(){
         if(current==null)return;
-        recent.RemoveAll(c=>c.Url==current.Url);recent.Insert(0,current);
+        recent.RemoveAll(c=>MediaLink.PartKey(c.Url)==MediaLink.PartKey(current.Url));recent.Insert(0,current);
         if(recent.Count>24)recent.RemoveAt(24);
         DrawHistory();
     }
@@ -257,19 +257,20 @@ public partial class Shell : Window
         int i=0;
         foreach(var entry in recent){
             var btn=new Button{Content=new TextBlock{Text=Masked?"session_"+(++i).ToString("D2")+".ts":entry.Title,TextTrimming=TextTrimming.CharacterEllipsis,FontSize=13},ToolTip=entry.Title,Style=(Style)Resources["Side"]};
-            btn.Click+=(_,_)=>Open(entry);History.Children.Add(btn);
+            QueueMenu(btn,entry);btn.Click+=(_,_)=>Open(entry);History.Children.Add(btn);
         }
     }
-    void Open(Clip clip,bool keepCreator=false){
+    void Open(Clip clip,bool keepCreator=false,bool? restoreHidden=null){
         if(web==null||covered)return;
         if(!playing||native||clip.Url!=current?.Url||CreatorActive&&!keepCreator)RememberVisit();
         if(!keepCreator)CloseCreator();
+        CancelShelfRequest();
         StopPreview();CloseThreads();wide=false;
         Shelf.Visibility=Visibility.Hidden;
         if(!playing&&!native)lastScroll=Feed.VerticalOffset;
         generation++;HideWeb();web.Stop();blank=native=false;playing=busy=true;
         if(!personal&&(cards.Count==0||Rows.Children.Count==0)){cards.Clear();cards.Add(clip);DrawCards();}
-        current=clip;videoUrl=clip.Url;BeginPreview();Header();
+        current=clip;videoUrl=clip.Url;BeginPreview(restoreHidden);Header();
         if(!CompactPlayer){Empty("正在打开视频…","正在应用声音偏好");Info("正在连接 B 站播放器");}
         web.Navigate(videoUrl);
     }
@@ -361,7 +362,7 @@ public partial class Shell : Window
     void CoverClick(object s,RoutedEventArgs e){if(covered)Restore();else Cover();}
     async void Cover(){
         if(covered||web==null)return;
-        ClosePhotos();CloseCreator();CancelLookup();RenamePopup.IsOpen=false;if(activeMenu!=null)activeMenu.IsOpen=false;
+        CloseTools();CancelShelfRequest();ClosePhotos();if(!CompactPlayer)CloseCreator();CancelLookup();RenamePopup.IsOpen=false;if(activeMenu!=null)activeMenu.IsOpen=false;
         if(CompactPlayer)Conceal();else previewEpoch++;
         covered=true;generation++;threadStamp++;reading=false;
         wasWeb=Browser.Visibility==Yes;wasNotice=Notice.Visibility==Yes;oldMessage=Message.Text;oldDetail=Detail.Text;oldActions=Actions.Visibility==Yes;

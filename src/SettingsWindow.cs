@@ -23,9 +23,9 @@ internal sealed class SettingsWindow:Window
     readonly ScrollViewer scroll=new(){VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
     string? capture;
     Brush ColorOf(string key)=>(Brush)shell.Resources[key];
-    Button ActionButton(string text,Action run,string bg="Hover"){
+    Button ActionButton(string text,Action? run,string bg="Hover"){
         var b=new Button{Content=text,Background=ColorOf(bg),Margin=new Thickness(3),Padding=new Thickness(12,7,12,7)};
-        b.Click+=(_,_)=>run();return b;
+        if(run!=null)b.Click+=(_,_)=>run();return b;
     }
     TextBlock Line(string t,bool heading=false)=>new(){Text=t,FontSize=heading?16:13,FontWeight=heading?FontWeights.SemiBold:FontWeights.Normal,
         Foreground=ColorOf(heading?"Ink":"Muted"),TextWrapping=TextWrapping.Wrap,LineHeight=22,Margin=new Thickness(4,6,6,10)};
@@ -101,6 +101,17 @@ internal sealed class SettingsWindow:Window
         checkNow=ActionButton("检查更新",()=>shell.CheckForRelease(false));controls.Children.Add(checkNow);
         install=ActionButton("保存并更新",()=>{if(Commit()){shell.InstallRequested=true;DialogResult=true;}});controls.Children.Add(install);
         controls.Children.Add(ActionButton("发布页 ↗",OpenRelease,"Paper"));
+        pages[2].Children.Add(Line("安装包缓存",true));
+        pages[2].Children.Add(Line("保留当前版本、待安装版本和最近一个旧版本。仅清理更早的安装包和签名。"));
+        var cleanup=ActionButton("",null);
+        cleanup.HorizontalAlignment=HorizontalAlignment.Left;
+        void ScanCache(bool cleaned){
+            long bytes=InstallerCache.Bytes(shell.Prepared);
+            cleanup.IsEnabled=bytes>0;
+            cleanup.Content=bytes>0?$"清理旧安装包  ·  {bytes/1048576d:0.##} MiB":cleaned?"已清理旧安装包":"没有可清理的旧安装包";
+        }
+        cleanup.Click+=(_,_)=>{InstallerCache.Clean(shell.Prepared);ScanCache(true);};
+        ScanCache(false);pages[2].Children.Add(cleanup);
         PreviewMouseDown+=(_,e)=>{
             if(capture!=null&&Shortcuts.Side(e.ChangedButton,Keyboard.Modifiers) is string choice){
                 e.Handled=true;BindChoice(choice);

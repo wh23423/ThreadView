@@ -19,6 +19,7 @@ public partial class Shell{
     ThreadData? discussion;
     HashSet<int> expanded=new();
     void CloseThreads(){
+        savedCommentOffset=null;
         threadStamp++;threadOpen=reading=writing=latest=false;discussion=null;expanded.Clear();
         Threads.Children.Clear();Discussion.Visibility=No;Talk.Visibility=No;
         EditToggle.Content="写评论";
@@ -29,6 +30,7 @@ public partial class Shell{
     }
     async void ToggleComments(object s,RoutedEventArgs e){
         if(covered||native||!playing||busy||web==null)return;
+        CloseTools();
         if(threadOpen){
             if(writing)await EndEdit();
             threadOpen=false;threadStamp++;reading=false;wide=false;SyncPanels();return;

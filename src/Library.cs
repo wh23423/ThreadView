@@ -35,7 +35,15 @@ public partial class Shell {
     void Dynamics(object s,RoutedEventArgs e)=>OpenShelf(ShelfKind.Activity);
     void Favorites(object s,RoutedEventArgs e)=>OpenShelf(ShelfKind.Favorites);
     void WatchHistory(object s,RoutedEventArgs e)=>OpenShelf(ShelfKind.History);
+    int shelfRequest;
+    bool loadingShelf;
+    void CancelShelfRequest(){
+        shelfRequest++;loadingShelf=false;
+        Shelf.Visibility=Visibility.Hidden;
+        Next.IsEnabled=Prev.IsEnabled=true;
+    }
     void LeaveShelf(){
+        CancelShelfRequest();ResetHistoryRows();
         if(playing||native){rightOn=null;wide=false;}
         CloseThreads();personal=false;library=new();folder=null;Filter.Clear();rootSearch="";
         Shelf.Visibility=Visibility.Hidden;
@@ -43,7 +51,7 @@ public partial class Shell {
     }
     void FolderRoot(object s,RoutedEventArgs e){
         if(covered||busy)return;
-        if(CompactPlayer)GoBack();
+        if(loadingShelf)return;
         RememberVisit();folder=null;lastScroll=rootOffset;Filter.Text=rootSearch;ShowShelf(false);
     }
     void ClearFilter(object s,RoutedEventArgs e){
@@ -54,12 +62,24 @@ public partial class Shell {
     }
     void FilterChanged(object s,TextChangedEventArgs e){
         if(!personal||covered||busy)return;
+        if(historyFeed&&library.Items.Length>60){
+            int revision=++filterRevision;
+            _=ApplyFilter(revision);
+            return;
+        }
+        DrawShelf();Feed.ScrollToTop();
+    }
+    int filterRevision;
+    async Task ApplyFilter(int revision){
+        await Task.Delay(75);
+        if(revision!=filterRevision||closed||!personal||covered||busy)return;
         DrawShelf();Feed.ScrollToTop();
     }
     void FilterPosts(object s,RoutedEventArgs e){
         if(busy)return;filterSubset=!filterSubset;DrawShelf();Feed.ScrollToTop();
     }
     void ShelfPage(int offset){
+        if(busy||loadingShelf)return;
         if(historyFeed){
             if(offset>0&&library.Next)_=FetchShelf("more",null);
             return;
@@ -67,7 +87,7 @@ public partial class Shell {
         if(!dynamicFeed&&folder==null)return;
         if(!dynamicFeed&&!shelfDetached)RememberVisit();
         if(shelfDetached){
-            if(folder!=null)_=FetchShelf("folder",folder);else OpenShelf(shelfKind);
+            if(folder!=null)_=FetchShelf("folder",folder);else if(CompactPlayer)_=FetchShelf("load",null);else OpenShelf(shelfKind);
             return;
         }
         _=FetchShelf(dynamicFeed?"more":offset>0?"next":"prev",null);
@@ -79,7 +99,7 @@ public partial class Shell {
         shelfDetached=false;Stop();BeginPage();blank=false;keyword="";page=1;pendingScroll=0;current=null;
         shelfKind=kind;
         listUrl=historyFeed?HistoryUrl:dynamicFeed?"https://t.bilibili.com/":"https://space.bilibili.com/";
-        library=new();cards.Clear();ForgetStats(Feed);Rows.Children.Clear();EndCode.Children.Clear();RenderSource();lastScroll=0;folder=null;filterSubset=false;
+        ResetHistoryRows();library=new();cards.Clear();ForgetStats(Feed);Rows.Children.Clear();EndCode.Children.Clear();RenderSource();lastScroll=0;folder=null;filterSubset=false;
         personal=false;Filter.Clear();personal=true;rootSearch="";rootOffset=0;
         Section.Text=historyFeed?"历史记录":dynamicFeed?"关注动态":"收藏夹";Header();
         _=FetchShelf("load",null);
@@ -89,15 +109,18 @@ public partial class Shell {
         return JsonSerializer.Deserialize<LibraryData>(await shelfWeb.ExecuteScriptAsync("("+LibraryScript+")('read',0)"));
     }
     void ShelfError(string title,string detail){
+        if(CompactPlayer){Next.Content="加载失败，点击重试";Info(title);return;}
         busy=false;Empty(title,detail,true);Header();Info("请从左下角检查 B 站登录状态，或点击刷新。");
     }
     async Task FetchShelf(string action,Folder? choice){
-        if(env==null||!personal||covered||busy)return;
-        BeginPage();int stamp=++generation;
-        bool Gone()=>closed||covered||stamp!=generation||!personal;
+        if(env==null||!personal||covered||busy||loadingShelf)return;
+        BeginPage();int stamp=++shelfRequest;
+        bool Gone()=>closed||covered||stamp!=shelfRequest||!personal;
+        loadingShelf=true;
         bool append=action=="more";
-        busy=true;Next.IsEnabled=Prev.IsEnabled=false;
-        if(!append)Empty("正在读取"+(Masked?"数据":choice?.Name??Section.Text)+"…");
+        if(!CompactPlayer)busy=true;
+        Next.IsEnabled=Prev.IsEnabled=false;
+        if(!append&&!CompactPlayer)Empty("正在读取"+(Masked?"数据":choice?.Name??Section.Text)+"…");
         Info("正在同步网页内容…");
         try{
             // Keep layout active while reading lazy-loaded cards. The control is clipped by the window.
@@ -162,7 +185,7 @@ public partial class Shell {
                         library.Items=library.Items.Concat(snap.Items).DistinctBy(x=>(x.Title,x.Author,x.Url,x.Pictures?.FirstOrDefault())).ToArray();
                         if(count==library.Items.Length&&i<9)continue;
                         if(count==library.Items.Length)library.Next=false;
-                    }else library=snap;
+                    }else{library=snap;shelfDetached=false;}
                 }
                 if(!append){lastScroll=0;Filter.Clear();}
                 else lastScroll=Feed.VerticalOffset;
@@ -171,7 +194,12 @@ public partial class Shell {
             if(action!="load"){busy=false;ShowShelf(false);Info("暂时没有新内容，请稍后重试。");}
             else ShelfError("暂时没有读取到内容","请检查网络或完成站点验证。");
         }catch{if(!Gone())ShelfError("加载失败","请检查网络并刷新。");}
-        finally{if(!Gone()){Shelf.Visibility=Visibility.Hidden;busy=false;Next.IsEnabled=Prev.IsEnabled=true;}}
+        finally{
+            if(stamp==shelfRequest){
+                loadingShelf=false;
+                if(!closed){Shelf.Visibility=Visibility.Hidden;if(!playing)busy=false;Next.IsEnabled=Prev.IsEnabled=true;}
+            }
+        }
     }
     void ShowShelf(bool reset){
         if(!personal||covered)return;
@@ -199,7 +227,7 @@ public partial class Shell {
             var folders=library.Folders.Where(f=>Hit(f.Name)).ToList();
             FileStart("collections","收藏夹","folder",folders.Count);
             foreach(var f in folders)RecordLine("folder",f.Name,"",f.Count,()=>{
-                if(busy)return;if(CompactPlayer)GoBack();rootOffset=Feed.VerticalOffset;rootSearch=Filter.Text;
+                if(busy||loadingShelf)return;rootOffset=Feed.VerticalOffset;rootSearch=Filter.Text;
                 RememberVisit();_=FetchShelf("folder",f);
             });
             if(folders.Count==0)Rows.Children.Add(Text("    // 未找到匹配的目录","Note"));

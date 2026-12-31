@@ -42,7 +42,7 @@ internal static class Shortcuts
     internal static readonly Dictionary<string,string> Actions=new(){
         ["F8"]="按住预览，松开暂停并隐藏",["F7"]="固定或隐藏浮窗",["Ctrl+Shift+M"]="切换声音",["Ctrl+D"]="开关弹幕",
         ["F6"]="布局与预览选项",["F9"]="切换布局",["Ctrl+1"]="第一套布局",["Ctrl+2"]="第二套布局",
-        ["Ctrl+J"]="开关评论",["Esc"]="收起并静音",["Ctrl+Shift+H"]="收起或恢复工作区",
+        ["Ctrl+Shift+B"]="保存时间点书签",["Ctrl+J"]="开关评论",["Esc"]="收起并静音",["Ctrl+Shift+H"]="收起或恢复工作区",
         ["Ctrl+K"]="搜索",["Ctrl+N"]="新聊天",["Ctrl+M"]="显示或隐藏标题",["Ctrl+L"]="代码与列表",
         ["Ctrl+B"]="左栏",["F4"]="右栏",["Alt+←"]="返回",["Alt+→"]="前进"
     };
@@ -80,8 +80,9 @@ internal static class Shortcuts
     internal static Dictionary<string,string> Resolve(Preferences prefs){
         var map=Actions.Keys.ToDictionary(k=>k,k=>prefs.Bindings.GetValueOrDefault(k)??k);
         // Preserve existing custom shortcuts when adding an action in a newer version.
-        if(!prefs.Bindings.ContainsKey("Ctrl+D")&&map.Values.Count(k=>k=="Ctrl+D")>1)
-            map["Ctrl+D"]=Enumerable.Range(1,24).Select(i=>"Ctrl+F"+i).First(k=>!map.ContainsValue(k));
+        foreach(var id in new[]{"Ctrl+D","Ctrl+Shift+B"})
+            if(!prefs.Bindings.ContainsKey(id)&&map.Values.Count(k=>k==id)>1)
+                map[id]=Enumerable.Range(1,24).Select(i=>"Ctrl+F"+i).First(k=>!map.ContainsValue(k));
         if(map.Values.Distinct().Count()!=map.Count||map.Values.Any(string.IsNullOrWhiteSpace))return Actions.Keys.ToDictionary(k=>k);
         return map;
     }
@@ -151,6 +152,7 @@ public partial class Shell
             case "F4":RightClick(this,e);break;
             case "Ctrl+M":MaskClick(this,e);break;
             case "Ctrl+L":ToggleCode(this,e);break;
+            case "Ctrl+Shift+B" when playing&&!native&&CanSee&&!writing:SaveMarkClick(this,e);break;
             case "Ctrl+J" when Talk.Visibility==Yes||CompactPlayer&&Browser.Visibility==Yes:ToggleComments(this,e);break;
             case "Ctrl+K":FocusBox(this,e);break;
             case "Ctrl+N":New();break;

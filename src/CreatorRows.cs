@@ -68,7 +68,8 @@ public partial class Shell {
                     copy.Click+=(_,_)=>CopyValue(url);
                     DockPanel.SetDock(copy,Dock.Right);row.Children.Add(copy);
                     button.ToolTip=item.Title+"\n"+url;
-                    button.Click+=(_,_)=>Open(new Clip(item.Title,creatorName,item.Duration,url),true);
+                    var clip=new Clip(item.Title,creatorName,item.Duration,url);
+                    QueueMenu(button,clip);button.Click+=(_,_)=>Open(clip,true);
                 }
                 if(url==null||item.Pictures.Length>0){
                     var body=PostDetail(item.Body.Length>0?item.Body:item.Title,item.Pictures,29);
@@ -85,6 +86,7 @@ public partial class Shell {
                 }
                 if(Masked){
                     string id=url==null?"post_"+index:RecordAlias(url);
+                    if(url!=null){title.Text="// "+item.Title;title.FontFamily=Mono;title.SetResourceReference(ForegroundProperty,"Note");}
                     var line=Text("");Token(line,url==null?"read":"open","Method");Token(line,"(");
                     Token(line,Quote(id),"Literal");Token(line,")");
                     lines.Children.Add(line);title.Visibility=No;

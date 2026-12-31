@@ -32,7 +32,7 @@ public partial class Shell
         if(covered)return;code=!code;if(VideoPanelOpen)SetVideoNames(!Masked);CodePalette();Redraw();Header();DrawHistory();Info(lastStatus);
     }
     void Redraw(){
-        if(personal)DrawShelf();else DrawCards();if(CreatorActive&&!creatorLoading)DrawCreator(false);
+        if(ToolsOpen)DrawTools();if(personal)DrawShelf();else DrawCards();if(CreatorActive&&!creatorLoading)DrawCreator(false);
     }
     static string Compact(string s,int max=100){
         string line=string.Join(" ",s.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));
@@ -63,7 +63,7 @@ public partial class Shell
         return body;
     }
     void FileStart(string file,string label,string fn,int count){
-        ForgetStats(Feed);Rows.Children.Clear();EndCode.Children.Clear();number=0;
+        ResetHistoryRows();ForgetStats(Feed);Rows.Children.Clear();EndCode.Children.Clear();number=0;
         PromptBox.Visibility=SummaryBar.Visibility=code?No:Yes;
         FileBar.Visibility=code?Yes:No;FileTab.Text=file+".ts";
         FileDetail.Text=Masked?"src / workspace":label;CountLabel.Text=count+" items";
@@ -121,6 +121,7 @@ public partial class Shell
             var stack=new StackPanel();
             stack.Children.Add(Text(title,"Ink",14));stack.Children.Add(Text(author+"    "+duration,"Muted",12));
             var button=new Button{Content=stack,HorizontalContentAlignment=HorizontalAlignment.Stretch,ToolTip=detail??hint,Padding=new Thickness(10,10,10,10)};
+            if(url!=null)QueueMenu(button,new(title,author,duration,url,watch));
             button.Click+=(_,_)=>click();Rows.Children.Add(button);
         }
     }

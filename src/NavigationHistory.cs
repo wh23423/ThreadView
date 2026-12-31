@@ -9,7 +9,7 @@ public partial class Shell {
     sealed record ShelfVisit(ShelfKind Kind,LibraryData Data,Folder? Folder,string Filter,bool RestrictedList,
         string RootSearch,double RootOffset);
     sealed record Visit(string Url,string Keyword,int Page,bool Blank,Clip[] Cards,double Offset,
-        ShelfVisit? Shelf,Clip? Video,bool Source,bool? Right,CreatorVisit? Creator,string? NativeUrl);
+        ShelfVisit? Shelf,Clip? Video,bool Source,bool? Right,CreatorVisit? Creator,string? NativeUrl,bool Hidden);
     readonly List<Visit> past=[],ahead=[];
     bool traveling;
     Visit CaptureVisit()=>new(listUrl,keyword,page,blank,cards.ToArray(),
@@ -19,13 +19,13 @@ public partial class Shell {
         CreatorActive?new(creatorMode,creatorKey,creatorName,CreatorQuery.Text,creatorFromSearch,
             creatorPopular,creatorLocal,creatorHome,creatorPage,latestUploads,
             CreatorScroll.VerticalOffset,CreatorStatus.Text.Replace(" · 刷新后可继续加载","")):null,
-        native&&web!=null&&Site.Allowed(web.Source)?web.Source:null);
+        native&&web!=null&&Site.Allowed(web.Source)?web.Source:null,CompactPlayer&&hiddenPreview);
     void UpdateTravel(){
-        BackBtn.IsEnabled=!covered&&(past.Count>0||ViewingPhotos||VideoPanelOpen);
+        BackBtn.IsEnabled=!covered&&(past.Count>0||ViewingPhotos||VideoPanelOpen||ToolsOpen);
         ForwardBtn.IsEnabled=!covered&&!ViewingPhotos&&ahead.Count>0;
     }
     void ResetVisits(){
-        past.Clear();ahead.Clear();ClosePhotos();UpdateTravel();
+        queue.Clear();AutoNext.IsChecked=false;CloseTools();past.Clear();ahead.Clear();ClosePhotos();UpdateTravel();
         stats.Clear();creatorCache.Clear();reactions.Clear();statToken++;
     }
     void RememberVisit(){
@@ -38,6 +38,7 @@ public partial class Shell {
     void Travel(bool forward){
         if(closed||!ready||web==null||covered||held||writing||traveling)return;
         if(ViewingPhotos){if(!forward)ClosePhotos();return;}
+        if(ToolsOpen&&!forward){ToolsCloseClick(this,new());return;}
         if(VideoPanelOpen&&!forward){CloseVideoPanelClick(this,new());return;}
         var from=forward?ahead:past;
         if(from.Count==0)return;
@@ -51,7 +52,7 @@ public partial class Shell {
         bool keepVideo=playing&&!native&&v.NativeUrl==null&&v.Video!=null&&current?.Url==v.Video.Url;
         bool sameList=listUrl==v.Url&&!blank&&!v.Blank&&!busy&&v.Shelf==null&&!personal&&cards.SequenceEqual(v.Cards);
         bool keepShelf=personal&&v.Shelf?.Data==library&&!busy;
-        CancelLookup();CloseCreator();CloseThreads();
+        CloseTools();CancelShelfRequest();CancelLookup();CloseCreator();CloseThreads();
         if(!keepVideo&&(playing||native||busy||v.NativeUrl!=null||v.Video!=null||!sameList))Stop();
         if(personal&&!keepShelf)LeaveShelf();
         pendingScroll=0;wide=false;
@@ -74,9 +75,10 @@ public partial class Shell {
         if(v.NativeUrl!=null){
             native=true;current=v.Video;playing=current!=null;videoUrl=current?.Url??"";
             Notice.Visibility=No;web!.Navigate(v.NativeUrl);
-        }else if(v.Video!=null&&!keepVideo)Open(v.Video);
+        }else if(v.Video!=null&&!keepVideo)Open(v.Video,restoreHidden:v.Hidden||holdDefault);
+        else if(keepVideo&&v.Hidden&&!hiddenPreview)Conceal();
         if(v.Creator is {} up){
-            creatorMode=up.Mode;creatorKey=up.Key;creatorName=up.Name;CreatorQuery.Text=up.Query;
+            creatorSuspended=v.Hidden;creatorMode=up.Mode;creatorKey=up.Key;creatorName=up.Name;CreatorQuery.Text=up.Query;
             creatorFromSearch=up.FromSearch;creatorPopular=up.Popular;creatorLocal=up.Local;
             creatorHome=up.Home;creatorPage=up.Page;latestUploads=up.Latest;creatorDetached=true;
             DrawCreator(true);
