@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThreadView · 25 秒看懂代码里的 B 站</title>
+<meta name="description" content="看 ThreadView 怎样把 B 站视频放进代码行。悬停看片名，按住 F8 预览，松开暂停并隐藏。">
+<meta name="theme-color" content="#101113">
+<meta property="og:title" content="ThreadView · 代码里的 B 站">
+<meta property="og:image" content="https://wh23423.github.io/ThreadView/ThreadView-Fast-Cover.png">
+<link rel="icon" href="logo.png">
+<style>
+* { box-sizing:border-box }
+body {
+  margin:0; min-height:100svh; display:grid; place-items:center;
+  background:#101113; color:#f6f7f9; color-scheme:dark;
+  font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif;
+}
+main { width:min(94vw, 1440px, max(810px, (100svh - 190px)*16/9)); padding:22px 0 }
+header,footer,.brand { display:flex; align-items:center; justify-content:space-between; gap:12px }
+header { margin:0 0 22px }
+a,button { color:inherit; text-decoration:none }
+a:hover,button:hover { text-decoration:underline; text-underline-offset:4px }
+:focus-visible { outline:3px solid #95dfcb; outline-offset:5px }
+.brand { font-size:clamp(19px,2vw,26px); font-weight:670; letter-spacing:-.7px; gap:10px }
+.brand img { width:1.45em; height:1.45em; border-radius:23%; box-shadow:0 0 0 1px #ffffff25 }
+.download { padding:9px 16px; border-radius:99px; background:#f5f6f8; color:#121316; font-size:14px; font-weight:620 }
+.stage { position:relative; border-radius:16px; overflow:hidden; background:#08090a; box-shadow:0 0 0 1px #ffffff12,0 10px 35px #0003 }
+video { display:block; width:100%; aspect-ratio:16/9; max-height:78svh; object-fit:contain }
+button { cursor:pointer; font:inherit; border:0; padding:0 }
+#sound { position:absolute; top:16px; right:16px; padding:8px 14px; background:#111317ef; color:white; font-weight:550; border-radius:99px; font-size:14px; box-shadow:0 1px 8px #0002 }
+footer { margin:18px 2px 0; font-size:14px; color:#b1b5bf; flex-wrap:wrap }
+h1 { font-size:inherit; font-weight:520; margin:0 }
+footer a { color:#91e4cc }
+@media (max-width:600px) {
+  main { width:94vw }
+  .download { padding:8px 12px; font-size:13px }
+  .stage { border-radius:9px }
+  #sound { top:9px; right:9px; font-size:12px; padding:6px 10px }
+  footer { font-size:13px }
+}
+@media (orientation:landscape) and (max-height:540px) {
+  main { width:100%; padding:0 }
+  header,footer { padding:10px 20px; margin:0 }
+  header { position:absolute; top:100svh; width:100%; left:0 }
+  video { max-height:100svh; height:100svh }
+  footer { margin-top:70px }
+  .stage { border-radius:0 }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a class="brand" href="https://github.com/wh23423/ThreadView" aria-label="返回 ThreadView GitHub 仓库"><img src="logo.png" alt="">ThreadView</a>
+    <a class="download" href="https://github.com/wh23423/ThreadView/releases/latest">下载 Windows 版 ↗</a>
+  </header>
+  <div class="stage">
+    <video id="demo" playsinline controls preload="auto" poster="ThreadView-Fast-Cover.png" aria-label="ThreadView 功能演示，片长约 25 秒" src="ThreadView-Fast-1080p.mp4">
+      <a href="ThreadView-Fast-1080p.mp4">打开 MP4</a>
+    </video>
+    <button id="sound" type="button" hidden>开启声音</button>
+  </div>
+  <footer>
+    <h1>代码里的 B 站 · 25 秒功能演示</h1>
+    <a href="ThreadView-Fast-1080p.mp4" download>下载视频 ↓</a>
+  </footer>
+</main>
+<script>
+const video = document.querySelector('#demo');
+const sound = document.querySelector('#sound');
+function updateButton() {
+  sound.hidden = !video.muted || video.paused;
+}
+for (const event of ['volumechange','playing','pause']) video.addEventListener(event, updateButton);
+sound.addEventListener('click', () => { video.muted = false; });
+async function start() {
+  try {
+    await video.play();
+  } catch (error) {
+    if (error.name !== 'NotAllowedError') return;
+    video.muted = true;
+    try { await video.play(); } catch {
+      // Respect browsers that require a second gesture. Native controls remain available.
+      video.muted = false;
+    }
+  }
+}
+start();
+</script>
+</body>
+</html>
