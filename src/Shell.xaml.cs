@@ -30,6 +30,7 @@ public partial class Shell : Window
         Height=Math.Min(Height,SystemParameters.WorkArea.Height*.94);
         try{dark=!File.Exists(SettingsPath)||File.ReadAllText(SettingsPath)=="dark";}catch{}
         try{maskTitles=!File.Exists(MaskFile)||File.ReadAllText(MaskFile)=="1";}catch{}
+        PreviewMouseDown+=SideButton;PreviewMouseUp+=SideButton;
         RefreshBindings();InitPreview();InitAvoidance();appReady=true;Theme();
         openingFile=Path.GetFileName(Environment.ProcessPath)??"ThreadView.exe";
         Loaded+=(_,_)=>{UpdateFrame();WindowLayout();};

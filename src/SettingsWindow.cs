@@ -14,7 +14,9 @@ internal sealed class SettingsWindow:Window
     readonly string[] titles=["快捷键","播放与声音","版本更新"];
     readonly Button[] tabs=new Button[3];
     readonly StackPanel[] pages=[new(),new(),new()];
-    readonly CheckBox muted=new(),check=new(),auto=new();
+    readonly CheckBox startDocked=new(),danmaku=new(),muted=new(),check=new(),auto=new();
+    readonly Slider opacity=new(){Minimum=10,Maximum=100,TickFrequency=5,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true};
+    readonly Slider area=new(){Minimum=25,Maximum=100,TickFrequency=25,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true};
     readonly Slider level=new(){Maximum=100,TickFrequency=1,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true};
     readonly TextBlock feedback=new(),updateText=new(){TextWrapping=TextWrapping.Wrap,LineHeight=23};
     readonly Button reset,checkNow,install;
@@ -57,7 +59,7 @@ internal sealed class SettingsWindow:Window
             tabs[i].HorizontalContentAlignment=HorizontalAlignment.Left;list.Children.Add(tabs[i]);
         }
         root.Children.Add(scroll);
-        pages[0].Children.Add(Line("点击键位后按下新组合。快捷键仅在应用内有效。"));
+        pages[0].Children.Add(Line("点击键位后按键盘组合或鼠标侧键 1 / 2。仅在应用内生效。"));
         foreach(var (id,label) in Shortcuts.Actions){
             var key=ActionButton("",()=>BeginCapture(id));key.MinWidth=109;key.FontSize=13;
             buttons.Add(id,key);DockPanel.SetDock(key,Dock.Right);
@@ -69,14 +71,24 @@ internal sealed class SettingsWindow:Window
             b.Style=(Style)Resources[typeof(CheckBox)];b.Content=text;b.IsChecked=initial;b.Foreground=Foreground;b.VerticalContentAlignment=VerticalAlignment.Center;
             b.Margin=new Thickness(5,12,0,8);b.Padding=new Thickness(7,0,0,0);pages[i].Children.Add(b);
         }
-        pages[1].Children.Add(Line("声音偏好",true));
-        pages[1].Children.Add(Line("切换视频、按住预览键和重新启动时都会沿用上次的静音开关和音量。"));
+        void Percent(Slider bar,string label,int current){
+            var row=new DockPanel{Margin=new Thickness(5,6,12,6)};
+            var caption=Line(label);caption.Width=92;caption.Margin=new Thickness(0);
+            var value=Line(current+"%");value.TextAlignment=TextAlignment.Right;value.Width=50;value.Margin=new Thickness(0);
+            DockPanel.SetDock(value,Dock.Right);row.Children.Add(value);row.Children.Add(caption);
+            bar.Style=(Style)Resources[typeof(Slider)];bar.VerticalAlignment=VerticalAlignment.Center;
+            bar.Value=current;bar.ValueChanged+=(_,e)=>value.Text=Math.Round(e.NewValue)+"%";
+            row.Children.Add(bar);pages[1].Children.Add(row);
+        }
+        pages[1].Children.Add(Line("小窗播放",true));
+        Toggle(1,startDocked,"打开视频时默认停靠在右栏",original.StartDocked);
+        pages[1].Children.Add(Line("切换窗口时继续播放。松开临时预览键时暂停并隐藏。"));
         Toggle(1,muted,"静音",original.Mute);
-        level.Margin=new Thickness(4,0,6,10);
-        var levelText=Line("播放音量    "+original.Volume+"%",true);pages[1].Children.Add(levelText);
-        level.Style=(Style)Resources[typeof(Slider)];level.Value=original.Volume;level.ValueChanged+=(_,e)=>levelText.Text="播放音量    "+Math.Round(e.NewValue)+"%";
-        pages[1].Children.Add(level);
-        pages[1].Children.Add(Line("松开临时预览键会立即静音并暂停。切换到其他应用也会收起浮窗，主动播放时才恢复声音。"));
+        Percent(level,"播放音量",original.Volume);
+        Toggle(1,danmaku,"显示弹幕",original.Danmaku);
+        Percent(opacity,"不透明度",original.DanmakuOpacity);
+        Percent(area,"显示区域",original.DanmakuArea);
+        pages[1].Children.Add(Line("区域从画面顶部向下计算。声音和弹幕设置会随视频切换保留。"));
         pages[2].Children.Add(Line("当前版本   "+ReleaseUpdater.Current+"    ·    Windows x64",true));
         pages[2].Children.Add(Line("从 wh23423/ThreadView 的 GitHub Releases 获取正式版。"));
         Toggle(2,check,"启动时自动检查更新",original.CheckUpdates);
@@ -89,6 +101,11 @@ internal sealed class SettingsWindow:Window
         checkNow=ActionButton("检查更新",()=>shell.CheckForRelease(false));controls.Children.Add(checkNow);
         install=ActionButton("保存并更新",()=>{if(Commit()){shell.InstallRequested=true;DialogResult=true;}});controls.Children.Add(install);
         controls.Children.Add(ActionButton("发布页 ↗",OpenRelease,"Paper"));
+        PreviewMouseDown+=(_,e)=>{
+            if(capture!=null&&Shortcuts.Side(e.ChangedButton,Keyboard.Modifiers) is string choice){
+                e.Handled=true;BindChoice(choice);
+            }
+        };
         PreviewKeyDown+=CaptureKey;ShowTab(page);ShowUpdateState();
     }
     void ShowTab(int i){
@@ -103,7 +120,7 @@ internal sealed class SettingsWindow:Window
         }
     }
     void BeginCapture(string id){
-        capture=capture==id?null:id;feedback.Text=capture==null?"":"按新组合，再点一次取消";RefreshKeys();
+        capture=capture==id?null:id;feedback.Text=capture==null?"":"按键或鼠标侧键，再点一次取消";RefreshKeys();
     }
     void CaptureKey(object sender,KeyEventArgs e){
         var key=Shortcuts.MainKey(e);
@@ -114,7 +131,10 @@ internal sealed class SettingsWindow:Window
     void Bind(Key key,ModifierKeys mods){
         if(capture==null)return;
         if(!Shortcuts.Allowed(key,mods)){feedback.Text="请用功能键或 Ctrl / Alt 组合键";return;}
-        string choice=Shortcuts.Format(key,mods);
+        BindChoice(Shortcuts.Format(key,mods));
+    }
+    void BindChoice(string choice){
+        if(capture==null)return;
         if(edited.Any(pair=>pair.Key!=capture&&pair.Value==choice)){feedback.Text=choice+" 已绑定其他操作";return;}
         edited[capture]=choice;capture=null;feedback.Text="保存后生效";RefreshKeys();
     }
@@ -122,9 +142,13 @@ internal sealed class SettingsWindow:Window
     bool Commit(){
         if(capture!=null){feedback.Text="请先完成按键绑定";return false;}
         var draft=new Preferences{Bindings=new(edited),Mute=muted.IsChecked==true||level.Value==0,Volume=(int)level.Value,
+            StretchVideo=prefs.StretchVideo,StartDocked=startDocked.IsChecked==true,Danmaku=danmaku.IsChecked==true,
+            DanmakuOpacity=(int)opacity.Value,DanmakuArea=(int)area.Value,
             CheckUpdates=check.IsChecked==true,AutoInstall=auto.IsChecked==true};
         if(!draft.Save()){feedback.Text="保存失败，请检查目录权限";return false;}
         prefs.Bindings=draft.Bindings;prefs.Mute=draft.Mute;prefs.Volume=draft.Volume;
+        prefs.StartDocked=draft.StartDocked;prefs.Danmaku=draft.Danmaku;
+        prefs.DanmakuOpacity=draft.DanmakuOpacity;prefs.DanmakuArea=draft.DanmakuArea;
         prefs.CheckUpdates=draft.CheckUpdates;prefs.AutoInstall=draft.AutoInstall;return true;
     }
     void OpenRelease(){

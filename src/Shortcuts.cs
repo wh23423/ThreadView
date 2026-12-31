@@ -12,6 +12,11 @@ internal sealed class Preferences
     public Dictionary<string,string> Bindings{get;set;}=new();
     public bool Mute{get;set;}=true;
     public int Volume{get;set;}=60;
+    public bool StartDocked{get;set;}=true;
+    public bool StretchVideo{get;set;}
+    public bool Danmaku{get;set;}
+    public int DanmakuOpacity{get;set;}=80;
+    public int DanmakuArea{get;set;}=100;
     public bool CheckUpdates{get;set;}=true;
     public bool AutoInstall{get;set;}
     internal static string FileName=>Path.Combine(Site.Root,"settings.json");
@@ -19,6 +24,7 @@ internal sealed class Preferences
         try{
             var p=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(FileName))??new();
             p.Volume=Math.Clamp(p.Volume,0,100);
+            p.DanmakuOpacity=Math.Clamp(p.DanmakuOpacity,10,100);p.DanmakuArea=Math.Clamp(p.DanmakuArea,25,100);
             p.Bindings??=new();return p;
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException){return new();}
     }
@@ -34,7 +40,7 @@ internal sealed class Preferences
 internal static class Shortcuts
 {
     internal static readonly Dictionary<string,string> Actions=new(){
-        ["F8"]="按住预览，松开暂停并隐藏",["F7"]="固定或隐藏浮窗",["Ctrl+Shift+M"]="切换声音",
+        ["F8"]="按住预览，松开暂停并隐藏",["F7"]="固定或隐藏浮窗",["Ctrl+Shift+M"]="切换声音",["Ctrl+D"]="开关弹幕",
         ["F6"]="布局与预览选项",["F9"]="切换布局",["Ctrl+1"]="第一套布局",["Ctrl+2"]="第二套布局",
         ["Ctrl+J"]="开关评论",["Esc"]="收起并静音",["Ctrl+Shift+H"]="收起或恢复工作区",
         ["Ctrl+K"]="搜索",["Ctrl+N"]="新聊天",["Ctrl+M"]="显示或隐藏标题",["Ctrl+L"]="代码与列表",
@@ -49,6 +55,17 @@ internal static class Shortcuts
             >=Key.NumPad0 and <=Key.NumPad9=>((int)key-(int)Key.NumPad0).ToString(),
             _=>key.ToString()
         };
+        return WithModifiers(label,mods);
+    }
+    internal static string? Side(MouseButton button,ModifierKeys mods){
+        if(mods.HasFlag(ModifierKeys.Windows))return null;
+        return button switch{
+            MouseButton.XButton1=>WithModifiers("鼠标侧键 1",mods),
+            MouseButton.XButton2=>WithModifiers("鼠标侧键 2",mods),
+            _=>null
+        };
+    }
+    static string WithModifiers(string label,ModifierKeys mods){
         return (mods.HasFlag(ModifierKeys.Control)?"Ctrl+":"")+(mods.HasFlag(ModifierKeys.Alt)?"Alt+":"")+(mods.HasFlag(ModifierKeys.Shift)?"Shift+":"")+label;
     }
     internal static bool Allowed(Key key,ModifierKeys mods){
@@ -62,6 +79,9 @@ internal static class Shortcuts
     }
     internal static Dictionary<string,string> Resolve(Preferences prefs){
         var map=Actions.Keys.ToDictionary(k=>k,k=>prefs.Bindings.GetValueOrDefault(k)??k);
+        // Preserve existing custom shortcuts when adding an action in a newer version.
+        if(!prefs.Bindings.ContainsKey("Ctrl+D")&&map.Values.Count(k=>k=="Ctrl+D")>1)
+            map["Ctrl+D"]=Enumerable.Range(1,24).Select(i=>"Ctrl+F"+i).First(k=>!map.ContainsValue(k));
         if(map.Values.Distinct().Count()!=map.Count||map.Values.Any(string.IsNullOrWhiteSpace))return Actions.Keys.ToDictionary(k=>k);
         return map;
     }
@@ -74,26 +94,42 @@ public partial class Shell
     string Shortcut(string id)=>bindings.GetValueOrDefault(id)??id;
     string activeHold="";
     Key holdKey;
-    bool HoldStillDown()=>Keyboard.IsKeyDown(holdKey)&&Shortcuts.Format(holdKey,Keyboard.Modifiers)==activeHold;
+    MouseButton? holdSide;
+    bool HoldStillDown()=>holdSide is MouseButton side
+        ? (side==MouseButton.XButton1?Mouse.XButton1:Mouse.XButton2)==MouseButtonState.Pressed&&Shortcuts.Side(side,Keyboard.Modifiers)==activeHold
+        : Keyboard.IsKeyDown(holdKey)&&Shortcuts.Format(holdKey,Keyboard.Modifiers)==activeHold;
     void HandleRelease(object sender,KeyEventArgs e){
         if(held&&!mouseHeld&&(Shortcuts.MainKey(e)==holdKey||!HoldStillDown())){
             e.Handled=true;Conceal();
         }
     }
+    void SideButton(object sender,MouseButtonEventArgs e){
+        if(RenamePopup.IsOpen||Shortcuts.Side(e.ChangedButton,Keyboard.Modifiers) is not string combo)return;
+        if(e.RoutedEvent==Mouse.PreviewMouseUpEvent){
+            if(held&&!mouseHeld&&holdSide==e.ChangedButton){e.Handled=true;Conceal();}
+            else if(bindings.ContainsValue(combo))e.Handled=true;
+            return;
+        }
+        RunShortcut(combo,e,side:e.ChangedButton);
+    }
     void Keys(object? sender,KeyEventArgs e){
         if(RenamePopup.IsOpen)return;
         var key=Shortcuts.MainKey(e);
         var combo=Shortcuts.Format(key,Keyboard.Modifiers);
+        RunShortcut(combo,e,key,e.IsRepeat);
+    }
+    void RunShortcut(string combo,RoutedEventArgs e,Key key=Key.None,bool repeat=false,MouseButton? side=null){
         var id=bindings.FirstOrDefault(pair=>pair.Value==combo).Key;
         if(id==null||covered&&id!="Ctrl+Shift+H")return;
-        if(e.IsRepeat){e.Handled=true;return;}
+        if(repeat){e.Handled=true;return;}
         if(held&&id is not ("Esc" or "Ctrl+Shift+H")){e.Handled=true;return;}
         switch(id){
             case "Esc":Cover();break;
             case "Ctrl+Shift+H":CoverClick(this,e);break;
             case "F8" when playing&&!native&&!writing:
-                holdKey=key;activeHold=combo;BeginHold(false);break;
+                holdSide=side;holdKey=key;activeHold=combo;BeginHold(false);break;
             case "F7" when playing&&!native:PinClick(this,e);break;
+            case "Ctrl+D" when playing&&!native&&mediaReady:ToggleDanmaku(this,e);break;
             case "Ctrl+Shift+M" when Browser.IsVisible:ToggleSound(this,e);break;
             case "F6":PreviewOptions(PinControl.IsVisible?PinControl:ViewButton,e);break;
             case "F9":SelectSlot(1-currentSlot);break;

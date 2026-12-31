@@ -10,7 +10,9 @@ namespace ThreadView;
 
 public partial class Shell
 {
-    sealed record LayoutSlot(string Name,int Width,double X,double Y);
+    sealed record LayoutSlot(string Name,int Width,double X,double Y,int Height=0,int DockWidth=0,int DockHeight=0){
+        public int VideoHeight()=>Height>0?Height:(int)Math.Round(Width/VideoRatio);
+    }
     sealed record LayoutSettings(int Current, LayoutSlot[] Slots, bool Dim,bool Hold,bool Avoid);
     LayoutSlot[] slots=[new("浏览",224,0,.09),new("专注",640,.5,.5)];
     int currentSlot;
@@ -25,7 +27,7 @@ public partial class Shell
     }
     string LayoutFile=>Path.Combine(Site.Root,"layouts.json");
     static bool ValidName(string? name)=>!string.IsNullOrWhiteSpace(name)&&name.Length<=16&&!name.Any(char.IsControl);
-    static bool ValidSlot(LayoutSlot? slot)=>slot!=null&&ValidName(slot.Name)&&slot.Width is >= MinPreviewWidth and <=16384&&slot.X is >=0 and <=1&&slot.Y is >=0 and <=1;
+    static bool ValidSlot(LayoutSlot? slot)=>slot!=null&&ValidName(slot.Name)&&slot.Width is >= MinPreviewWidth and <=16384&&slot.Height is >=0 and <=16384&&slot.DockWidth is >=0 and <=16384&&slot.DockHeight is >=0 and <=16384&&slot.X is >=0 and <=1&&slot.Y is >=0 and <=1;
     void ReadLayouts(){
         if(File.Exists(LayoutFile)){
             try{
@@ -86,22 +88,28 @@ public partial class Shell
     void SwapClick(object sender,RoutedEventArgs e)=>SelectSlot(1-currentSlot);
     bool Minimal=>displayWidth<=240;
     void StylePlayer(){
-        SwapSlots.Visibility=displayWidth>=288?Yes:No;
+        DockToggle.Visibility=displayWidth>=268?Yes:No;
+        DockToggle.Content=Docked?"\uE8A7":"\uE8A9";
+        DockToggle.ToolTip=Docked?"移出右栏，恢复浮窗":"停靠在右栏";
+        SwapSlots.Visibility=displayWidth>=330?Yes:No;
         SwapSlots.ToolTip="切到「"+slots[1-currentSlot].Name+"」  "+Shortcut("F9");
-        MiniPin.Visibility=MiniChat.Visibility=MiniClose.Visibility=Minimal?No:Yes;
+        MiniPin.Visibility=displayWidth>=310?Yes:No;
+        MiniChat.Visibility=MiniClose.Visibility=Minimal?No:Yes;
         MiniMore.Width=MiniSound.Width=Minimal?32:27;
         MiniMore.ToolTip="更多操作与布局  "+Shortcut("F6");
-        MoveHandle.ToolTip="拖动移动浮窗  ·  "+ActiveSlot.Name+"  ·  "+Shortcut("F9")+" 切换布局";
-        MiniLabel.Text=sizing==MoveHandle?"移动中":sizing!=null?$"{displayWidth} × {Math.Round(displayWidth/VideoRatio)}":held?"松开隐藏":ActiveSlot.Name;
+        MoveHandle.ToolTip=Docked?"拖出右栏变为浮窗":"拖动移动，拖到右栏松开即可停靠";
+        MiniLabel.Text=snapPending?"松开停靠":sizing==MoveHandle?"移动中":sizing!=null?$"{displayWidth} × {displayHeight}":held?"松开隐藏":ActiveSlot.Name;
     }
     void MiniOptions(object sender,RoutedEventArgs e){
         if(!Minimal){PreviewOptions(sender,e);return;}
         var other=1-currentSlot;
         var menu=Surface(sender);
+        AddCommand(menu,Docked?"移出右栏":"停靠在右栏",()=>ToggleDock(sender,e),"\uE8A9");
         AddCommand(menu,"切到「"+slots[other].Name+"」",()=>SelectSlot(other),"\uE8AB","F9");
         AddCommand(menu,"布局与预览选项",()=>PreviewOptions(sender,e),"\uE713","F6");
         Divide(menu);
         if(mediaReady&&!held)AddCommand(menu,threadOpen?"收起评论":"查看评论",()=>ToggleComments(sender,e),"\uE8BD","Ctrl+J");
+        AddCommand(menu,"声音与弹幕设置…",()=>OpenSettings(1),"\uE713");
         AddCommand(menu,"隐藏浮窗",Conceal,"\uE890","F7");
         AddCommand(menu,"关闭视频",()=>GoBack(),"\uE8BB","Alt+←");
         ShowSurface(menu);
@@ -111,12 +119,23 @@ public partial class Shell
         for(int n=0;n<2;n++){
             int slot=n;
             var info=slots[n];
-            AddCommand(menu,info.Name+"   ·   "+info.Width+" × "+Math.Round(info.Width/VideoRatio),()=>SelectSlot(slot),
+            string size=Docked
+                ? (info.DockWidth>0?(info.DockWidth-DockPadding).ToString():"自动")+" × "+(info.DockHeight>0?info.DockHeight.ToString():"自动")
+                : info.Width+" × "+info.VideoHeight();
+            AddCommand(menu,info.Name+"   ·   "+size,()=>SelectSlot(slot),
                 n==currentSlot?"\uE73E":"\uE8A9","Ctrl+"+(n+1),active:n==currentSlot);
         }
+        if(CompactPlayer&&CanSee)AddCommand(menu,Docked?"移出右栏":"停靠在右栏",()=>ToggleDock(s,e),"\uE8A9");
         AddCommand(menu,"重命名当前布局…",RenameSlot,"\uE70F");
-        AddCommand(menu,"大小与位置",()=>GeometryMenu(s),"\uE740","›");
+        AddCommand(menu,"浮窗大小与位置",()=>GeometryMenu(s),"\uE740","›");
         Divide(menu);
+        AddCommand(menu,"声音与弹幕设置…",()=>OpenSettings(1),"\uE713");
+        if(playing&&!native&&mediaReady)AddCommand(menu,preferences.Danmaku?"关闭弹幕":"开启弹幕",()=>ToggleDanmaku(s,e),preferences.Danmaku?"\uE73E":null,"Ctrl+D");
+        AddCommand(menu,"拉伸画面填满小窗",()=>{
+            preferences.StretchVideo=!preferences.StretchVideo;
+            if(!preferences.Save())Info("无法保存画面设置");
+            if(CompactPlayer)ApplyMedia(false);
+        },preferences.StretchVideo?"\uE73E":"\uE740");
         AddCommand(menu,"搜索时自动避让",()=>{avoidInput=!avoidInput;SavePreview();},avoidInput?"\uE73E":"\uE721");
         AddCommand(menu,"打开时隐藏画面",()=>{holdDefault=!holdDefault;SavePreview();if(CompactPlayer&&holdDefault)Conceal();},holdDefault?"\uE73E":"\uE890");
         AddCommand(menu,"降低亮度与饱和度",()=>{dim=!dim;SavePreview();if(CompactPlayer)ApplyMedia(false);},dim?"\uE73E":"\uE793");
@@ -136,13 +155,13 @@ public partial class Shell
         AddCommand(menu,"布局与预览选项",()=>PreviewOptions(owner,new()),"\uE72B","F6");
         Divide(menu);
         foreach(int width in new[]{160,224,288,380,640}.Append(previewWidth).Distinct().Order()){
-            bool selected=previewWidth==width;
-            AddCommand(menu,width+" × "+Math.Round(width/VideoRatio),()=>{previewWidth=width;SavePreview();},
+            bool selected=previewWidth==width&&ActiveSlot.VideoHeight()==Math.Round(width/VideoRatio);
+            AddCommand(menu,width+" × "+Math.Round(width/VideoRatio),()=>{slots[currentSlot]=ActiveSlot with{Width=width,Height=0};docked=false;SavePreview();},
                 selected?"\uE73E":"\uE8B9",active:selected);
         }
         Divide(menu);
-        AddCommand(menu,"浮窗居中",()=>{anchor=new(.5,.5);SavePreview();},"\uE81D");
-        AddCommand(menu,"移到右上角",()=>{anchor=HomePosition;SavePreview();},"\uE8A7");
+        AddCommand(menu,"浮窗居中",()=>{docked=false;anchor=new(.5,.5);SavePreview();},"\uE81D");
+        AddCommand(menu,"移到右上角",()=>{docked=false;anchor=HomePosition;SavePreview();},"\uE8A7");
         ShowSurface(menu);
     }
 }

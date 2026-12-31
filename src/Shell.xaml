@@ -1,5 +1,5 @@
 <Window x:Class="ThreadView.Shell" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
- Title="ThreadView · 0.8" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
+ Title="ThreadView · 0.9" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
  FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI" FontSize="14" Background="{DynamicResource SideBg}" Foreground="{DynamicResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" PreviewKeyDown="Keys">
  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="34" GlassFrameThickness="0" ResizeBorderThickness="6" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
  <Window.Resources>
@@ -35,7 +35,7 @@
    <Setter Property="Focusable" Value="False"/>
    <Setter Property="Background" Value="Transparent"/>
    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-   <Setter Property="ToolTip" Value="拖动调整大小，双击恢复 288 × 162"/>
+   <Setter Property="ToolTip" Value="左右调宽，上下调高，双击恢复默认尺寸"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
     <Border Background="{TemplateBinding Background}">
      <Path HorizontalAlignment="Center" VerticalAlignment="Center" Data="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
@@ -351,6 +351,12 @@
     </StackPanel>
    </Border>
   </Popup>
+  <Border x:Name="DockHint" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,52,6,0" Visibility="Collapsed" IsHitTestVisible="False" BorderThickness="2" CornerRadius="12" BorderBrush="{DynamicResource Link}">
+   <Grid>
+    <Border Background="{DynamicResource Link}" Opacity=".12" CornerRadius="10"/>
+    <TextBlock Foreground="{DynamicResource Link}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="松开以停靠在右栏"/>
+   </Grid>
+  </Border>
   <Grid x:Name="FloatLayer" Grid.Row="1" Thumb.DragStarted="StartSizing" Thumb.DragDelta="ContinueSizing" Thumb.DragCompleted="FinishSizing">
    <Border x:Name="MiniControls" Background="{DynamicResource SurfaceBg}" BorderBrush="{DynamicResource SurfaceLine}" BorderThickness="1" CornerRadius="11" Visibility="Collapsed">
     <Grid>
@@ -358,8 +364,10 @@
        <Button x:Name="MiniClose" Style="{StaticResource Glyph}" Width="27" Height="26" FontSize="12" DockPanel.Dock="Right" ToolTip="关闭预览  Alt+←" Content="&#xE8BB;" Click="GoBack"/>
        <Button x:Name="MiniMore" Style="{StaticResource Glyph}" Width="27" Height="26" FontSize="13" DockPanel.Dock="Right" ToolTip="更多操作与布局  F6" Click="MiniOptions" Content="&#xE712;"/>
        <Button x:Name="MiniSound" Style="{StaticResource Glyph}" Width="25" Height="26" FontSize="12" DockPanel.Dock="Right" ToolTip="切换静音" Content="&#xE74F;" Click="ToggleSound"/>
+       <Button x:Name="MiniDanmaku" Width="28" Height="26" FontSize="13" Padding="0" DockPanel.Dock="Right" Click="ToggleDanmaku" Content="弹" AutomationProperties.Name="开关弹幕"/>
        <Button x:Name="MiniChat" Style="{StaticResource Glyph}" Width="25" Height="26" FontSize="12" DockPanel.Dock="Right" ToolTip="评论  Ctrl+J" Content="&#xE8BD;" Click="ToggleComments"/>
        <Button x:Name="SwapSlots" Style="{StaticResource Glyph}" Width="27" Height="26" FontSize="12" DockPanel.Dock="Right" Click="SwapClick" Content="&#xE8AB;" ToolTip="切换布局  F9"/>
+       <Button x:Name="DockToggle" Style="{StaticResource Glyph}" Width="25" Height="26" FontSize="12" DockPanel.Dock="Right" Click="ToggleDock" Content="&#xE8A9;"/>
        <Button x:Name="MiniPin" Style="{StaticResource Glyph}" Width="25" Height="26" FontSize="12" DockPanel.Dock="Right" ToolTip="固定或隐藏  F7" Click="PinClick" Content="&#xE718;"/>
       <Grid>
        <Thumb x:Name="MoveHandle" Cursor="SizeAll" Focusable="False" ToolTip="拖动移动浮窗，松开自动记住位置" AutomationProperties.Name="拖动移动浮窗">
@@ -395,7 +403,7 @@
       <Thumb x:Name="BottomLeft" Style="{StaticResource ResizeHandle}" Grid.Row="1" Width="30" HorizontalAlignment="Left" Cursor="SizeNESW" AutomationProperties.Name="拖动左下角缩放" Tag="M 0,4 L 4,8 M 0,0 L 8,8"/>
       <Thumb x:Name="BottomRight" Style="{StaticResource ResizeHandle}" Grid.Row="1" Width="30" HorizontalAlignment="Right" Cursor="SizeNWSE" AutomationProperties.Name="拖动右下角缩放" Tag="M 4,8 L 8,4 M 0,8 L 8,0"/>
      </Grid>
-   <wv:WebView2 x:Name="Browser" Visibility="Hidden" DefaultBackgroundColor="#181818"/>
+   <wv:WebView2CompositionControl x:Name="Browser" Visibility="Hidden" DefaultBackgroundColor="#181818"/>
   </Grid>
  </Grid>
 </Window>

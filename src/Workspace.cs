@@ -20,7 +20,7 @@ public partial class Shell
     const string activeTask="同步项目变更记录";
     const string libraryTask="建立资源目录索引";
     string SessionTitle=>personal?(dynamicFeed?activeTask:folder==null?libraryTask:"检查当前目录中的资源引用"):keyword!=""?"查找匹配项并整理查询结果":listUrl==Popular?hotTask:homeTask;
-    bool ShowPanel=>!covered&&(threadOpen&&playing&&!native||(rightOn??(ActualWidth>=1160&&(!playing||CompactPlayer)&&!native)));
+    bool ShowPanel=>!covered&&(Docked||threadOpen&&playing&&!native||(rightOn??(ActualWidth>=1160&&(!playing||CompactPlayer)&&!native)));
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern int GetSystemMetricsForDpi(int index,uint dpi);
     void UpdateFrame(){
@@ -48,6 +48,10 @@ public partial class Shell
         double free=width-(showLeft?side:0);
         double target=wide?free*.60:Math.Clamp(width*.2646,306,620);
         if(threadOpen&&playing&&!native&&!wide)target=Math.Max(330,target);
+        if(Docked&&!wide){
+            int custom=sizing!=null&&sizing!=MoveHandle?dragWidth+DockPadding:ActiveSlot.DockWidth;
+            if(custom>0)target=custom;
+        }
         target=Math.Min(target,free-395);
         bool inComments=playing&&!native&&threadOpen&&(!CompactPlayer||!hiddenPreview||held);
         PaneWidth.Width=new(right?Math.Max(280,target):0);
@@ -111,6 +115,7 @@ public partial class Shell
     void LeftClick(object s,RoutedEventArgs e){leftOn=!leftOn;if(leftOn&&ShowPanel&&ActualWidth<1030)RightClick(s,e);wide=false;WindowLayout();}
     void RightClick(object s,RoutedEventArgs e){
         if(covered)return;
+        if(Docked){docked=false;rightOn=false;wide=false;CloseThreads();Header();return;}
         if(threadOpen){rightOn=false;ToggleComments(s,e);return;}
         if(!ShowPanel&&playing&&!native&&Talk.Visibility==Yes){ToggleComments(s,e);return;}
         rightOn=!ShowPanel;wide=false;WindowLayout();
@@ -168,7 +173,7 @@ public partial class Shell
         catch{Info("无法打开程序所在文件夹。");}
     }
     void OpenClick(object s,RoutedEventArgs e){
-        if(sourceOn){if(playing||native)GoBack();Rows.BringIntoView();}else Locate(s,e);
+        if(sourceOn){if((playing&&!CompactPlayer)||native)GoBack();Rows.BringIntoView();}else Locate(s,e);
     }
     void FileMenu(object s,RoutedEventArgs e)=>MenuAt(s,("新聊天       Ctrl+N",()=>New()),("打开程序所在文件夹",()=>Locate(s,e)),("账号管理",()=>Manage(s,e)),("退出 ThreadView",Close));
     void EditMenu(object s,RoutedEventArgs e)=>MenuAt(s,("搜索       Ctrl+K",()=>FocusBox(s,e)),("粘贴到输入框",()=>{Query.Focus();Query.Paste();}),("复制当前代码",()=>CopyCode(s,e)),("清空输入",Query.Clear));

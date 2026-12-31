@@ -112,6 +112,7 @@ public partial class Shell
         var saved=settings.ShowDialog()==true;settings=null;
         if(!saved||closed)return;
         RefreshBindings();audioRevision++;Header();
+        if(playing&&mediaReady&&!native&&CanSee)ApplyMedia(false);
         if(InstallRequested)InstallUpdate(true);
         else if(preferences.AutoInstall&&!oldAuto||preferences.CheckUpdates&&!oldCheck)CheckForRelease(false);
         else if(!preferences.AutoInstall&&Prepared!=null)StatusUpdate("已下载新版，可手动安装。");

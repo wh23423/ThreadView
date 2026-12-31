@@ -49,18 +49,52 @@ static class PageScripts
         #bilibili-player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;z-index:2147483645!important;background:#111!important}
         #bilibili-player .bpx-player-container{width:100%!important;height:100%!important;min-width:0!important;min-height:0!important}
         #bilibili-player .bpx-player-video-wrap video{object-fit:contain!important}
+        html.tv-stretch #bilibili-player video{object-fit:fill!important;width:100%!important;height:100%!important}
         body *:not(:has(#bilibili-player)):not(#bilibili-player):not(#bilibili-player *){visibility:hidden!important}
         body *:has(#bilibili-player){transform:none!important;contain:none!important;overflow:visible!important;min-width:0!important}
       `;
       document.head.append(style);window.dispatchEvent(new Event('resize'));return true;
     })()
     """;
+    public const string Danmaku="""
+    (({enabled,opacity,area})=>{
+        const player=document.querySelector('#bilibili-player');
+        const style=document.getElementById('threadview-focus');
+        if(!player||!style||location.origin!=='https://www.bilibili.com')return false;
+        let sheet=document.getElementById('threadview-dm');
+        if(!sheet){
+            sheet=document.createElement('style');
+            sheet.id='threadview-dm';
+            document.head.append(sheet);
+        }
+        // Limit only the rendered layer. Keep subtitles, playback controls and comments intact.
+        sheet.textContent=`#bilibili-player .bpx-player-render-dm-wrap {
+            opacity:${enabled?opacity/100:0}!important;
+            ${enabled?'':'visibility:hidden!important;pointer-events:none!important'}
+        }
+        #bilibili-player .bpx-player-render-dm-wrap > :is(.bpx-player-dm-mask-wrap,.bpx-player-bas-dm-wrap,.bpx-player-cmd-dm-wrap){
+            ${area<100?'clip-path:inset(0 0 '+(100-area)+'% 0)!important;':''}
+        }`;
+        clearTimeout(window.__tvDmRetry);
+        if(!enabled)return true;
+        const activate=(n)=>{
+            if(!sheet.isConnected||!style.isConnected)return;
+            const input=player.querySelector('.bpx-player-dm-switch input[type=checkbox]');
+            if(input&&!input.disabled){
+                if(!input.checked)input.click();
+            }else if(n>0)window.__tvDmRetry=setTimeout(()=>activate(n-1),300);
+        };
+        activate(10);
+        return !!player.querySelector('.bpx-player-render-dm-wrap,.bpx-player-dm-switch');
+    })
+    """;
     public const string Preview="""
-    ((small,dim,show,play,mute,volume)=>{
+    ((small,dim,show,play,mute,volume,stretch)=>{
         if(location.origin!=='https://www.bilibili.com'||!location.pathname.startsWith('/video/'))return false;
         const root=document.documentElement;
         root.classList.toggle('tv-mini',small);
         root.classList.toggle('tv-dim',small&&dim);
+        root.classList.toggle('tv-stretch',small&&stretch);
         if(!window.__tvGuard){
             window.__tvGuard=true;
             const input=e=>{if(e.isTrusted&&!window.__tvHold)window.__tvInputTime=performance.now()};
@@ -93,6 +127,6 @@ static class PageScripts
         window.dispatchEvent(new Event('resize'));return true;
     })
     """;
-    public const string Unfocus="window.__tvHold=false;document.documentElement.classList.remove('tv-mini','tv-dim');document.getElementById('threadview-focus')?.remove();window.dispatchEvent(new Event('resize'))";
+    public const string Unfocus="window.__tvHold=false;document.getElementById('threadview-dm')?.remove();document.documentElement.classList.remove('tv-mini','tv-dim','tv-stretch');document.getElementById('threadview-focus')?.remove();window.dispatchEvent(new Event('resize'))";
     public const string Pause="(()=>{document.querySelectorAll('video,audio').forEach(v=>v.pause());if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});return ![...document.querySelectorAll('video,audio')].some(v=>!v.paused)})()";
 }

@@ -17,7 +17,7 @@ internal static class Site
         Uri.TryCreate(address,UriKind.Absolute,out var u) && u.Scheme=="https" && u.IsDefaultPort && u.UserInfo=="" &&
         (u.Host=="bilibili.com" || u.Host.EndsWith(".bilibili.com",StringComparison.OrdinalIgnoreCase) || u.Host=="b23.tv");
     public static bool IsContent(string address) => Allowed(address) && new Uri(address).Host is "www.bilibili.com" or "search.bilibili.com";
-    public static async Task<CoreWebView2> Setup(WebView2 view,CoreWebView2Environment env,Action<string> popup,Action blocked)
+    public static async Task<CoreWebView2> Setup(IWebView2 view,CoreWebView2Environment env,Action<string> popup,Action blocked)
     {
         await view.EnsureCoreWebView2Async(env);
         var web=view.CoreWebView2;

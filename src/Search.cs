@@ -41,17 +41,17 @@ public partial class Shell
     }
 
     // Calculate a temporary rectangle only. LayoutSlot retains the preferred size and position.
-    void AvoidComposer(ref double outerW,ref double outerH,ref double videoHeight){
+    void AvoidComposer(ref double outerW,ref double outerH){
         if(!avoidInput||!inputActive||composerBounds.IsEmpty||!new Rect(position,new Size(outerW,outerH)).IntersectsWith(composerBounds))return;
         avoiding=true;
         const int gap=12;
         double bottom=composerBounds.Top-gap;
         if(outerH>bottom-Rim){
             double oldW=outerW,oldH=outerH;
-            int fit=(int)Math.Floor((bottom-Rim-ExtraHeight)*VideoRatio);
-            displayWidth=Math.Max(MinPreviewWidth,Math.Min(fit,displayWidth));
-            videoHeight=Math.Round(displayWidth/VideoRatio);
-            outerW=displayWidth+ExtraWidth;outerH=videoHeight+ExtraHeight;
+            int fit=Math.Max(MinPreviewHeight,(int)Math.Floor(bottom-Rim-ExtraHeight));
+            displayWidth=Math.Max(MinPreviewWidth,(int)Math.Round(displayWidth*(double)fit/displayHeight));
+            displayHeight=fit;
+            outerW=displayWidth+ExtraWidth;outerH=displayHeight+ExtraHeight;
             spanX+=oldW-outerW;spanY+=oldH-outerH;
             position.X=Rim+anchor.X*spanX;
         }

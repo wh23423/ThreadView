@@ -27,11 +27,12 @@ public partial class Shell
         };
         Deactivated+=(_,_)=>{
             if(closed||covered||!playing)return;
-            if(CompactPlayer)Conceal();else Cover();
+            if(held)Conceal();
         };
     }
     void BeginPreview(){
         previousSource=sourceOn;
+        docked=preferences.StartDocked;
         mini=sourceOn=true;hiddenPreview=holdDefault;
         Notice.Visibility=No;
         RenderSource();
@@ -57,12 +58,15 @@ public partial class Shell
         MiniState.Text=error?previewError:busy?"正在加载…":"";
         MiniActions.Visibility=error?Yes:No;
         MiniPin.Content=hiddenPreview?"\uE718":"\uE77A";
-        MiniChat.IsEnabled=MiniSound.IsEnabled=frame&&mediaReady&&!held;
+        MiniDanmaku.IsEnabled=MiniChat.IsEnabled=MiniSound.IsEnabled=frame&&mediaReady&&!held;
+        MiniDanmaku.SetResourceReference(ForegroundProperty,preferences.Danmaku?"Link":"Muted");
+        MiniDanmaku.SetResourceReference(BackgroundProperty,preferences.Danmaku?"SurfaceHover":"SurfaceBg");
+        MiniDanmaku.ToolTip=(preferences.Danmaku?"关闭弹幕":"开启弹幕")+"  "+Shortcut("Ctrl+D")+"  ·  在设置中调整透明度和区域";
         MiniSound.Content=web?.IsMuted==false?"\uE767":"\uE74F";
         PlacePlayer();
     }
 
-    // Native WebView2 is a separate HWND. Hide and mute before awaiting a page response.
+    // Hide and mute before awaiting a page response.
     void Conceal(){
         if(!CompactPlayer||closed)return;
         hiddenPreview=true;
@@ -81,7 +85,7 @@ public partial class Shell
         bool show=CanSee;
         string command=PageScripts.Preview+"("+
             (CompactPlayer?"true":"false")+","+(dim?"true":"false")+","+
-            (show?"true":"false")+","+(play?"true":"false")+","+AudioArguments+")";
+            (show?"true":"false")+","+(play?"true":"false")+","+AudioArguments+","+(preferences.StretchVideo?"true":"false")+")";
         try{
             var ok=await web.ExecuteScriptAsync(command).WaitAsync(TimeSpan.FromSeconds(2));
             if(epoch!=previewEpoch||closed||!mediaReady||native||!playing)return;
@@ -89,7 +93,7 @@ public partial class Shell
                 Fail("需要登录或站点验证","请从左下角登录，或手动打开原网页完成验证。");return;
             }
             if(ok!="true")throw new InvalidOperationException();
-            if(show&&CanSee){Browser.Visibility=Yes;web.IsMuted=preferences.Mute||preferences.Volume==0;Header();}
+            if(show&&CanSee){Browser.Visibility=Yes;web.IsMuted=preferences.Mute||preferences.Volume==0;ApplyDanmaku();Header();}
         }catch{
             if(epoch!=previewEpoch||closed||!mediaReady)return;
             HideWeb();mediaReady=false;
