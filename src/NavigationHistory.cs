@@ -6,7 +6,7 @@ public partial class Shell {
     // Only view models are kept here. Never hold on to controls, browser profiles or decoded images.
     sealed record CreatorVisit(string Mode,string Key,string Name,string Query,bool FromSearch,
         bool Popular,bool Local,bool Home,CreatorPage Page,CreatorPage? Latest,double Offset,string Status);
-    sealed record ShelfVisit(bool Dynamic,LibraryData Data,Folder? Folder,string Filter,bool OnlyVideos,
+    sealed record ShelfVisit(ShelfKind Kind,LibraryData Data,Folder? Folder,string Filter,bool RestrictedList,
         string RootSearch,double RootOffset);
     sealed record Visit(string Url,string Keyword,int Page,bool Blank,Clip[] Cards,double Offset,
         ShelfVisit? Shelf,Clip? Video,bool Source,bool? Right,CreatorVisit? Creator,string? NativeUrl);
@@ -14,7 +14,7 @@ public partial class Shell {
     bool traveling;
     Visit CaptureVisit()=>new(listUrl,keyword,page,blank,cards.ToArray(),
         Feed.IsVisible?Feed.VerticalOffset:lastScroll,
-        personal?new(dynamicFeed,library,folder,Filter.Text,videoOnly,rootSearch,rootOffset):null,
+        personal?new(shelfKind,library,folder,Filter.Text,filterSubset,rootSearch,rootOffset):null,
         playing?current:null,mini?previousSource:sourceOn,rightOn,
         CreatorActive?new(creatorMode,creatorKey,creatorName,CreatorQuery.Text,creatorFromSearch,
             creatorPopular,creatorLocal,creatorHome,creatorPage,latestUploads,
@@ -61,9 +61,9 @@ public partial class Shell {
         cards.Clear();cards.AddRange(v.Cards);
         if(v.Shelf is {} shelf){
             personal=false;Filter.Text=shelf.Filter;personal=true;
-            dynamicFeed=shelf.Dynamic;library=shelf.Data;folder=shelf.Folder;
-            videoOnly=shelf.OnlyVideos;rootSearch=shelf.RootSearch;rootOffset=shelf.RootOffset;
-            if(!keepShelf)shelfDetached=true;
+            shelfKind=shelf.Kind;library=shelf.Data;folder=shelf.Folder;
+            filterSubset=shelf.RestrictedList;rootSearch=shelf.RootSearch;rootOffset=shelf.RootOffset;
+            if(!keepShelf)shelfDetached=!historyFeed;
             ShowShelf(false);
         }else if(blank){
             Header();RenderSource();Empty("我们要做什么？","可以搜索关键词、输入 BV 号或粘贴站内链接。");

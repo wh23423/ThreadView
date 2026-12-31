@@ -301,7 +301,10 @@ public partial class Shell : Window
                 if(!covered&&current!=null)Open(current with {Url=normalized});
             }else if(personal){GoBack();}else LoadList();
         }else{
-            if(personal&&!playing){Popup(shelfWeb?.Source is string url&&Site.Allowed(url)?url:Site.Home);return;}
+            if(personal&&!playing){
+                var address=shelfWeb?.Source;
+                Popup(historyFeed?HistoryUrl:Site.Allowed(address)?address!:Site.Home);return;
+            }
             RememberVisit();CloseCreator();StopPreview();CloseThreads();native=true;Header();Notice.Visibility=No;Browser.Visibility=Yes;Info("原网页   ·   验证完成后可返回主题");
             if(web.Source=="about:blank"||string.IsNullOrEmpty(web.Source))web.Navigate(playing?videoUrl:listUrl);
             else if(Site.IsContent(web.Source))try{await web.ExecuteScriptAsync(PageScripts.Unfocus);}catch{}
@@ -309,7 +312,7 @@ public partial class Shell : Window
     }
     void Reload(object s,RoutedEventArgs e){
         if(covered||web==null)return;
-        if(personal&&!playing&&!native){OpenShelf(dynamicFeed);return;}
+        if(personal&&!playing&&!native){OpenShelf(shelfKind);return;}
         if(native)web.Reload();else if(playing&&current!=null)Open(current);else LoadList();
     }
     void New(object? s=null,RoutedEventArgs? e=null){
@@ -377,7 +380,7 @@ public partial class Shell : Window
         if(!covered||web==null||closingMedia)return;
         covered=false;Header();Query.Text=draft;Status.Text=lastStatus;
         if(busy){
-            busy=false;if(personal&&!playing&&!native){OpenShelf(dynamicFeed);return;}if(playing||native){native=false;Header();Fail("播放已中断","可点击重试重新打开。");}else LoadList();
+            busy=false;if(personal&&!playing&&!native){OpenShelf(shelfKind);return;}if(playing||native){native=false;Header();Fail("播放已中断","可点击重试重新打开。");}else LoadList();
             return;
         }
         if(wasWeb){Notice.Visibility=No;if(playing&&!native&&mediaReady)ApplyMedia(false);else Browser.Visibility=Yes;Header();Info("已恢复视图，点击播放器继续");}

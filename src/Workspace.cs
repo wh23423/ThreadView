@@ -17,8 +17,9 @@ public partial class Shell
     const string homeTask="检查入口文件和模块依赖";
     const string hotTask="按优先级整理任务列表";
     const string activeTask="同步项目变更记录";
+    const string historyTask="查看历史记录";
     const string libraryTask="建立资源目录索引";
-    string SessionTitle=>personal?(dynamicFeed?activeTask:folder==null?libraryTask:"检查当前目录中的资源引用"):keyword!=""?"查找匹配项并整理查询结果":listUrl==Popular?hotTask:homeTask;
+    string SessionTitle=>personal?(historyFeed?historyTask:dynamicFeed?activeTask:folder==null?libraryTask:"检查当前目录中的资源引用"):keyword!=""?"查找匹配项并整理查询结果":listUrl==Popular?hotTask:homeTask;
     bool ShowPanel=>!covered&&(Docked||threadOpen&&playing&&!native||(rightOn??(ActualWidth>=1160&&(!playing||CompactPlayer)&&!native)));
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern int GetSystemMetricsForDpi(int index,uint dpi);
@@ -88,6 +89,7 @@ public partial class Shell
             "index"=>"把当前工作区的入口整理成一个 TypeScript 文件",
             "trending"=>"按优先级列出当前任务，保留原来的顺序",
             "activity"=>"看看最近有哪些更新",
+            "history"=>"按时间倒序整理历史记录，标记上次处理的位置",
             "collections"=>"整理资源目录，方便按名称查找",
             "bookmarks"=>"列出这个目录下的所有引用",
             _=>"整理匹配的结果"
@@ -205,7 +207,7 @@ public partial class Shell
         AddCommand(menu,"收起并静音",Cover,"\uE74F","Esc");
         ShowSurface(menu);
     }
-    void QuickMenu(object s,RoutedEventArgs e)=>MenuAt(s,("UP 搜索",()=>SearchCreators(s,e)),("今日推荐",()=>Home()),("热门排行",()=>Hot(s,e)),("关注动态",()=>Dynamics(s,e)),("收藏夹",()=>Favorites(s,e)),("新聊天",()=>New()));
+    void QuickMenu(object s,RoutedEventArgs e)=>MenuAt(s,("UP 搜索",()=>SearchCreators(s,e)),("今日推荐",()=>Home()),("热门排行",()=>Hot(s,e)),("关注动态",()=>Dynamics(s,e)),("收藏夹",()=>Favorites(s,e)),("历史记录",()=>WatchHistory(s,e)),("新聊天",()=>New()));
     void ActionsMenu(object s,RoutedEventArgs e)=>MenuAt(s,("布局与预览选项    F6",()=>PreviewOptions(s,e)),("刷新",()=>Reload(s,e)),(native?"返回主题":"原网页",()=>{if(!blank)Native(s,e);}),("代码预览",()=>ShowCode(s,e)),("打开或关闭右栏",()=>RightClick(s,e)),("收起并静音    Esc",Cover));
     void ShareMenu(object s,RoutedEventArgs e)=>MenuAt(s,("复制当前链接",()=>CopyValue(playing?videoUrl:listUrl)),("复制当前代码",()=>CopyCode(s,e)));
     void TabMenu(object s,RoutedEventArgs e){

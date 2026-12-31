@@ -4,7 +4,7 @@ using System.Windows;
 using Microsoft.Web.WebView2.Core;
 
 namespace ThreadView;
-internal sealed record Clip(string Title,string Author,string Time,string Url);
+internal sealed record Clip(string Title,string Author,string Time,string Url,WatchMark? Watch=null);
 internal sealed record Snapshot(bool? SignedIn,Clip[] Items,bool Check,bool Empty);
 
 internal static partial class MediaLink

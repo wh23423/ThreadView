@@ -50,6 +50,12 @@ public partial class Shell {
         var run=new Run{Tag="stats",FontSize=11.5};
         run.SetResourceReference(TextElement.ForegroundProperty,"Gutter");
         t.Inlines.Add(run);
+        if(item.Watch is {} watch){
+            run.Text=(scroll==SourceView?"    // ":"  // ")+watch.Label;
+            host.ToolTip=WatchHint(item);
+            ToolTipService.SetInitialShowDelay(host,380);
+            return;
+        }
         AttachStats(scroll,host,item.Url,item.Title,m=>{
             run.Text=(scroll==SourceView?"    // ":"  // ")+Summary(m);
             if(!Masked&&item.Title=="视频"&&!string.IsNullOrWhiteSpace(m?.Title))

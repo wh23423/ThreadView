@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using Microsoft.Web.WebView2.Core;
 namespace ThreadView;
 internal record Folder(string Name,string Count,int Index,bool Selected);
-internal record Post(string Title,string Author,string Time,string Url,string Body,string[]? Pictures=null);
+internal record Post(string Title,string Author,string Time,string Url,string Body,string[]? Pictures=null,WatchMark? Watch=null);
 internal sealed class LibraryData {
     public Post[] Items{get;set;}=[];
     public Folder[] Folders{get;set;}=[];
@@ -13,6 +13,7 @@ internal sealed class LibraryData {
     public bool Empty{get;set;}
     public bool Login{get;set;}
     public int Page{get;set;}=1;
+    public HistoryCursor? Cursor{get;set;}
 }
 public partial class Shell {
     static readonly string LibraryScript=Script("Shelf").Replace("/*album*/",Script("Album"));
@@ -22,13 +23,18 @@ public partial class Shell {
     """;
     CoreWebView2? shelfWeb;
     Task<CoreWebView2>? prepareShelf;
-    bool personal,dynamicFeed,videoOnly,shelfDetached;
+    enum ShelfKind { Favorites, Activity, History }
+    ShelfKind shelfKind;
+    bool dynamicFeed=>shelfKind==ShelfKind.Activity;
+    bool historyFeed=>shelfKind==ShelfKind.History;
+    bool personal,filterSubset,shelfDetached;
     LibraryData library=new();
     Folder? folder;
     string rootSearch="";
     double rootOffset;
-    void Dynamics(object s,RoutedEventArgs e)=>OpenShelf(true);
-    void Favorites(object s,RoutedEventArgs e)=>OpenShelf(false);
+    void Dynamics(object s,RoutedEventArgs e)=>OpenShelf(ShelfKind.Activity);
+    void Favorites(object s,RoutedEventArgs e)=>OpenShelf(ShelfKind.Favorites);
+    void WatchHistory(object s,RoutedEventArgs e)=>OpenShelf(ShelfKind.History);
     void LeaveShelf(){
         if(playing||native){rightOn=null;wide=false;}
         CloseThreads();personal=false;library=new();folder=null;Filter.Clear();rootSearch="";
@@ -40,32 +46,42 @@ public partial class Shell {
         if(CompactPlayer)GoBack();
         RememberVisit();folder=null;lastScroll=rootOffset;Filter.Text=rootSearch;ShowShelf(false);
     }
-    void ClearFilter(object s,RoutedEventArgs e)=>Filter.Clear();
+    void ClearFilter(object s,RoutedEventArgs e){
+        if(busy)return;
+        filterSubset=false;
+        if(Filter.Text.Length>0)Filter.Clear();
+        else{DrawShelf();Feed.ScrollToTop();}
+    }
     void FilterChanged(object s,TextChangedEventArgs e){
         if(!personal||covered||busy)return;
         DrawShelf();Feed.ScrollToTop();
     }
     void FilterPosts(object s,RoutedEventArgs e){
-        if(busy)return;videoOnly=!videoOnly;DrawShelf();Feed.ScrollToTop();
+        if(busy)return;filterSubset=!filterSubset;DrawShelf();Feed.ScrollToTop();
     }
     void ShelfPage(int offset){
+        if(historyFeed){
+            if(offset>0&&library.Next)_=FetchShelf("more",null);
+            return;
+        }
         if(!dynamicFeed&&folder==null)return;
         if(!dynamicFeed&&!shelfDetached)RememberVisit();
         if(shelfDetached){
-            if(folder!=null)_=FetchShelf("folder",folder);else OpenShelf(dynamicFeed);
+            if(folder!=null)_=FetchShelf("folder",folder);else OpenShelf(shelfKind);
             return;
         }
         _=FetchShelf(dynamicFeed?"more":offset>0?"next":"prev",null);
     }
-    void OpenShelf(bool dyn){
+    void OpenShelf(ShelfKind kind){
         if(env==null||!ready||covered)return;
         if(playing||native){rightOn=null;wide=false;}
-        if(!personal||dynamicFeed!=dyn||folder!=null||playing||CreatorActive)RememberVisit();
+        if(!personal||shelfKind!=kind||folder!=null||playing||CreatorActive)RememberVisit();
         shelfDetached=false;Stop();BeginPage();blank=false;keyword="";page=1;pendingScroll=0;current=null;
-        listUrl=dyn?"https://t.bilibili.com/":"https://space.bilibili.com/";
-        library=new();cards.Clear();Rows.Children.Clear();lastScroll=0;folder=null;videoOnly=false;
-        Filter.Clear();personal=true;dynamicFeed=dyn;rootSearch="";rootOffset=0;
-        Section.Text=dyn?"关注动态":"收藏夹";Header();
+        shelfKind=kind;
+        listUrl=historyFeed?HistoryUrl:dynamicFeed?"https://t.bilibili.com/":"https://space.bilibili.com/";
+        library=new();cards.Clear();ForgetStats(Feed);Rows.Children.Clear();EndCode.Children.Clear();RenderSource();lastScroll=0;folder=null;filterSubset=false;
+        personal=false;Filter.Clear();personal=true;rootSearch="";rootOffset=0;
+        Section.Text=historyFeed?"历史记录":dynamicFeed?"关注动态":"收藏夹";Header();
         _=FetchShelf("load",null);
     }
     async Task<LibraryData?> LibraryRead(){
@@ -89,6 +105,10 @@ public partial class Shell {
             prepareShelf??=Site.Setup(Shelf,env,_=>{},()=>{});
             shelfWeb=await prepareShelf;
             if(Gone())return;
+            if(historyFeed){
+                await FetchHistory(shelfWeb,append,stamp,Gone);
+                return;
+            }
             bool dyn=dynamicFeed;
             bool reconnect=shelfDetached;
             if(action=="load"||reconnect){
@@ -155,16 +175,22 @@ public partial class Shell {
     }
     void ShowShelf(bool reset){
         if(!personal||covered)return;
-        Section.Text=dynamicFeed?"关注动态":folder==null?"收藏夹":"收藏夹   /   "+folder.Name;
+        if(historyFeed&&!busy&&!library.Empty&&library.Items.Length==0){
+            // A previous request may have been interrupted by navigation.
+            _=FetchShelf("load",null);return;
+        }
+        Section.Text=historyFeed?"历史记录":dynamicFeed?"关注动态":folder==null?"收藏夹":"收藏夹   /   "+folder.Name;
         Prompt.Text=Section.Text;
         Header();DrawShelf();Notice.Visibility=No;
         Feed.ScrollToVerticalOffset(reset?0:lastScroll);
-        Info(dynamicFeed?"点击投稿可播放，点击文字动态可展开":"点击目录查看收藏内容   ·   "+Shortcut("Alt+←")+" 返回上一级");
+        Info(historyFeed?"按观看时间倒序排列，点击继续播放":dynamicFeed?"点击投稿可播放，点击文字动态可展开":"点击目录查看收藏内容   ·   "+Shortcut("Alt+←")+" 返回上一级");
     }
     void DrawShelf(){
+        if(historyFeed){DrawWatchHistory();return;}
         bool root=!dynamicFeed&&folder==null;
         OnlyVideos.Visibility=dynamicFeed?Yes:No;
-        OnlyVideos.Content=videoOnly?"显示全部":"只看视频";
+        OnlyVideos.ToolTip=null;
+        OnlyVideos.Content=filterSubset?"显示全部":"只看视频";
         UpFolder.Visibility=folder!=null?Yes:No;
         FilterHint.Text=Masked?"Filter…":root?"按名称筛选收藏夹":"筛选已加载的标题、作者或内容";
         FilterHint.Visibility=Filter.Text.Length==0?Yes:No;
@@ -178,7 +204,7 @@ public partial class Shell {
             });
             if(folders.Count==0)Rows.Children.Add(Text("    // 未找到匹配的目录","Note"));
         }else{
-            var items=library.Items.Where(p=>Hit(p.Title+" "+p.Author+" "+p.Body)&&(!videoOnly||MediaLink.Clean(p.Url)!=null)).ToArray();
+            var items=library.Items.Where(p=>Hit(p.Title+" "+p.Author+" "+p.Body)&&(!filterSubset||MediaLink.Clean(p.Url)!=null)).ToArray();
             FileStart(dynamicFeed?"activity":"bookmarks",dynamicFeed?"关注动态":"收藏夹   /   "+folder?.Name+"   /   第 "+library.Page+" 页","entry",items.Length);
             foreach(var p in items){
                 var u=MediaLink.Clean(p.Url);

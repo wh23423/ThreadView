@@ -1,5 +1,5 @@
 <Window x:Class="ThreadView.Shell" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
- Title="ThreadView · 0.11.1" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
+ Title="ThreadView · 0.12.0" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
  FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI" FontSize="14" Background="{DynamicResource SideBg}" Foreground="{DynamicResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" PreviewKeyDown="Keys">
  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="34" GlassFrameThickness="0" ResizeBorderThickness="6" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
  <Window.Resources>
@@ -168,6 +168,7 @@
         <Button x:Name="HotBtn" Style="{StaticResource Nav}" Click="Hot"/>
         <Button x:Name="DynBtn" Style="{StaticResource Nav}" Click="Dynamics"/>
         <Button x:Name="FavBtn" Style="{StaticResource Nav}" Click="Favorites"/>
+        <Button x:Name="WatchBtn" Style="{StaticResource Nav}" Click="WatchHistory" ToolTip="B 站观看历史"/>
         <Button Style="{StaticResource Nav}" Click="WorkspaceClick" Content="收起" Foreground="{DynamicResource Muted}"/>
        </StackPanel>
        <Button Style="{StaticResource Side}" Margin="0,9,0,0" Click="IndexClick"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE838;"/><TextBlock Text="默认工作区"/></StackPanel></Button>
@@ -225,7 +226,7 @@
      <DockPanel x:Name="FilterBar" Visibility="Collapsed" Margin="6,0,6,10">
       <Button x:Name="UpFolder" Content="全部收藏夹" DockPanel.Dock="Left" Click="FolderRoot"/>
       <Button x:Name="OnlyVideos" Content="只看视频" DockPanel.Dock="Right" Click="FilterPosts"/>
-      <Button Content="清空" DockPanel.Dock="Right" Click="ClearFilter"/>
+      <Button Content="清空筛选" DockPanel.Dock="Right" Click="ClearFilter"/>
       <Border BorderThickness="1" BorderBrush="{DynamicResource Line}" CornerRadius="8" Margin="5,0">
        <Grid><TextBlock x:Name="FilterHint" Style="{StaticResource Minor}" Text="筛选当前内容" Margin="10,0" VerticalAlignment="Center"/>
        <TextBox x:Name="Filter" Foreground="{DynamicResource Ink}" Background="Transparent" CaretBrush="{DynamicResource Ink}" BorderThickness="0" Padding="8,6" TextChanged="FilterChanged"/></Grid>

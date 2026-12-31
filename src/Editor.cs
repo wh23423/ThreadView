@@ -88,13 +88,13 @@ public partial class Shell
         }
         RenderSource();
     }
-    void RecordLine(string method,string title,string author,string duration,Action click,string? detail=null,string? url=null){
+    void RecordLine(string method,string title,string author,string duration,Action click,string? detail=null,string? url=null,WatchMark? watch=null){
         var hint=title+"\n"+author+"  "+duration;
         if(code){
             var row=Line(Rows,click,detail??hint);
             void VideoMetrics(){
                 if(url!=null&&row.Parent is DockPanel panel&&panel.Parent is Button host)
-                    CodeStats(row,new Clip(title,author,duration,url),Feed,host);
+                    CodeStats(row,new Clip(title,author,duration,url,watch),Feed,host);
             }
             Token(row,"  ");Token(row,Masked?"resolve":method,"Method");Token(row,"(");
             if(Masked){
@@ -102,7 +102,7 @@ public partial class Shell
                 Token(row,i.ToString(),"Numeric");Token(row,", ");
                 Token(row,Quote(RecordAlias(url??(title+"|"+author))),"Literal");
                 row.Inlines.LastInline!.Tag="video-title";Token(row,"),");
-                var preview=Text("  // "+Compact(title,85)+(author.Length>0?"    ·    "+author:""),"Note",13.5);
+                var preview=Text("  // "+(watch!=null?watch.Position+"  ":"")+Compact(title,85)+(author.Length>0?"    ·    "+author:""),"Note",13.5);
                 preview.Visibility=No;
                 if(row.Parent is DockPanel parent && parent.Parent is Button button){
                     parent.Children.Add(preview);button.ToolTip=null;
@@ -132,11 +132,13 @@ public partial class Shell
     void SyncPanels(){
         HomeBtn.Content=Masked?homeTask:"今日推荐";HotBtn.Content=Masked?hotTask:"热门排行";
         DynBtn.Content=Masked?activeTask:"关注动态";FavBtn.Content=Masked?libraryTask:"收藏夹";
+        WatchBtn.Content=Masked?historyTask:"历史记录";
         HomeBtn.ToolTip="今日推荐";HotBtn.ToolTip="热门排行";DynBtn.ToolTip="关注动态";FavBtn.ToolTip="收藏夹";
         Hint.Text=Masked?"输入后续要求":"搜索视频，或粘贴 BV 号、B 站视频链接";
         Scope.Text=Masked?"本地访问":"视频搜索";
         DynBtn.SetResourceReference(BackgroundProperty,personal&&dynamicFeed&&!blank?"Hover":"SideBg");
-        FavBtn.SetResourceReference(BackgroundProperty,personal&&!dynamicFeed&&!blank?"Hover":"SideBg");
+        FavBtn.SetResourceReference(BackgroundProperty,personal&&shelfKind==ShelfKind.Favorites&&!blank?"Hover":"SideBg");
+        WatchBtn.SetResourceReference(BackgroundProperty,personal&&historyFeed&&!blank?"Hover":"SideBg");
         bool allow=playing&&!native&&!busy&&!blank&&!covered&&Browser.Visibility==Yes;
         Talk.Visibility=allow&&!CompactPlayer?Yes:No;
         Discussion.Visibility=allow&&threadOpen?Yes:No;
