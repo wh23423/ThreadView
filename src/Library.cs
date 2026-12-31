@@ -168,7 +168,7 @@ public partial class Shell {
             FileStart(dynamicFeed?"activity":"bookmarks",Section.Text+(dynamicFeed?"":"   /   第 "+library.Page+" 页"),"entry",items.Length);
             foreach(var p in items){
                 var u=MediaLink.Clean(p.Url);
-                if(u!=null)RecordLine("entry",p.Title,p.Author,p.Time,()=>Open(new Clip(p.Title,p.Author,p.Time,u)),p.Title+"\n"+p.Author+"  "+p.Time+"\n"+Compact(p.Body,180));
+                if(u!=null)RecordLine("entry",p.Title,p.Author,p.Time,()=>Open(new Clip(p.Title,p.Author,p.Time,u)),p.Title+"\n"+p.Author+"  "+p.Time+"\n"+Compact(p.Body,180),u);
                 else{
                     var more=Text(p.Body.Length==0?"此条目不是可播放的普通视频。":p.Body);
                     more.TextWrapping=TextWrapping.Wrap;more.Margin=new(55,6,15,16);more.Visibility=No;

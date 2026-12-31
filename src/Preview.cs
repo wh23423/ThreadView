@@ -10,7 +10,7 @@ namespace ThreadView;
 public partial class Shell
 {
     bool mini, mediaReady, held, mouseHeld, hiddenPreview, previousSource;
-    bool holdDefault, dim=true;
+    bool holdDefault, dim;
     string previewError="";
     int previewEpoch;
     bool CompactPlayer=>mini&&playing&&!native;
@@ -70,6 +70,7 @@ public partial class Shell
     void Conceal(){
         if(!CompactPlayer||closed)return;
         hiddenPreview=true;
+        if(CreatorActive)CloseCreator();
         CancelGesture();ReadVolume();HideWeb();ReleaseHold();
         if(threadOpen)CloseThreads();
         Header();

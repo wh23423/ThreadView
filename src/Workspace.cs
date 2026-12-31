@@ -67,6 +67,7 @@ public partial class Shell
         OpenLabel.Text=sourceOn?"定位行":"打开";OpenGlyph.Text=sourceOn?"\uE71B":"\uE8B7";
         OpenFile.ToolTip=sourceOn?"跳转到会话代码":"在文件资源管理器中定位程序";
         SourceView.Visibility=sourceOn?Yes:No;BinaryHint.Visibility=sourceOn?No:Yes;
+        LayoutCreator();
         ArrangePreview();
         if(!right&&wide)wide=false;
         ForwardBtn.IsEnabled=!covered&&future!=null;
@@ -127,6 +128,7 @@ public partial class Shell
     }
     void ShowCode(object s,RoutedEventArgs e){
         if(covered)return;
+        CloseCreator();
         if(threadOpen)ToggleComments(s,e);
         
         if(!code)ToggleCode(s,e);
@@ -134,6 +136,7 @@ public partial class Shell
     }
     void ShowBinary(object s,RoutedEventArgs e){
         if(covered)return;
+        CloseCreator();
         if(threadOpen)ToggleComments(s,e);
         
         sourceOn=false;rightOn=true;WindowLayout();
@@ -146,7 +149,7 @@ public partial class Shell
         }
     }
     void RenderSource(){
-        SourceLines.Children.Clear();
+        ForgetStats(SourceView);SourceLines.Children.Clear();
         if(!sourceOn)return;
         if(!code||blank){SourceLines.Children.Add(Text("    // 请先打开代码视图","Note"));return;}
         foreach(var (number,body) in Lines()){
@@ -154,8 +157,17 @@ public partial class Shell
             var n=Text(number,"Gutter",12);n.Width=30;n.Margin=new(0,0,10,0);n.TextAlignment=TextAlignment.Right;n.VerticalAlignment=VerticalAlignment.Top;
             line.Children.Add(n);
             var txt=Text("","Ink",12);txt.LineHeight=18;txt.TextWrapping=TextWrapping.Wrap;
-            foreach(var r in body.Inlines.OfType<Run>())txt.Inlines.Add(new Run(r.Text){Foreground=r.Foreground});
-            line.Children.Add(txt);SourceLines.Children.Add(line);
+            foreach(var r in body.Inlines.OfType<Run>()){
+                if(r.Tag as string=="stats")continue;
+                txt.Inlines.Add(new Run(r.Text){Foreground=r.Foreground,Tag=r.Tag});
+            }
+            line.Children.Add(txt);
+            if(body.Tag is Clip item){
+                var link=new Button{Content=line,HorizontalContentAlignment=HorizontalAlignment.Stretch,Padding=new Thickness(0)};
+                link.Click+=(_,_)=>Open(item);
+                SourceLines.Children.Add(link);
+                CodeStats(txt,item,SourceView,link);
+            }else SourceLines.Children.Add(line);
         }
     }
     void CopyValue(string? text){
@@ -193,13 +205,14 @@ public partial class Shell
         AddCommand(menu,"收起并静音",Cover,"\uE74F","Esc");
         ShowSurface(menu);
     }
-    void QuickMenu(object s,RoutedEventArgs e)=>MenuAt(s,("今日推荐",()=>Home()),("热门排行",()=>Hot(s,e)),("关注动态",()=>Dynamics(s,e)),("收藏夹",()=>Favorites(s,e)),("新聊天",()=>New()));
+    void QuickMenu(object s,RoutedEventArgs e)=>MenuAt(s,("UP 搜索",()=>SearchCreators(s,e)),("今日推荐",()=>Home()),("热门排行",()=>Hot(s,e)),("关注动态",()=>Dynamics(s,e)),("收藏夹",()=>Favorites(s,e)),("新聊天",()=>New()));
     void ActionsMenu(object s,RoutedEventArgs e)=>MenuAt(s,("布局与预览选项    F6",()=>PreviewOptions(s,e)),("刷新",()=>Reload(s,e)),(native?"返回主题":"原网页",()=>{if(!blank)Native(s,e);}),("代码预览",()=>ShowCode(s,e)),("打开或关闭右栏",()=>RightClick(s,e)),("收起并静音    Esc",Cover));
     void ShareMenu(object s,RoutedEventArgs e)=>MenuAt(s,("复制当前链接",()=>CopyValue(playing?videoUrl:listUrl)),("复制当前代码",()=>CopyCode(s,e)));
     void TabMenu(object s,RoutedEventArgs e){
         var entries=new List<(string,Action)>{(openingFile,()=>ShowBinary(s,e)),(fileName,()=>ShowCode(s,e))};
+        if(sourceOn)entries.Add(("复制当前代码",()=>CopyCode(s,e)));
+        entries.Add(("UP 搜索",()=>SearchCreators(s,e)));
         if(Talk.Visibility==Yes)entries.Add(("评论  ·  comments.ts",()=>ToggleComments(s,e)));
         MenuAt(s,entries.ToArray());
     }
 }
-

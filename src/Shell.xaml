@@ -1,5 +1,5 @@
 <Window x:Class="ThreadView.Shell" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
- Title="ThreadView · 0.9.1" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
+ Title="ThreadView · 0.10.0" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
  FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI" FontSize="14" Background="{DynamicResource SideBg}" Foreground="{DynamicResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" PreviewKeyDown="Keys">
  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="34" GlassFrameThickness="0" ResizeBorderThickness="6" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
  <Window.Resources>
@@ -163,6 +163,7 @@
       <StackPanel x:Name="SideNav">
        <Button Style="{StaticResource Side}" Height="31" Click="WorkspaceClick"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE774;"/><TextBlock Text="dot" FontWeight="SemiBold"/></StackPanel></Button>
        <StackPanel x:Name="WorkspaceFiles">
+        <Button x:Name="UpSearchButton" Style="{StaticResource Nav}" Click="SearchCreators" ToolTip="按昵称、UID 或空间链接查找 UP 主"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE77B;" FontSize="13"/><TextBlock Text="UP 搜索"/></StackPanel></Button>
         <Button x:Name="HomeBtn" Style="{StaticResource Nav}" Click="Home"/>
         <Button x:Name="HotBtn" Style="{StaticResource Nav}" Click="Hot"/>
         <Button x:Name="DynBtn" Style="{StaticResource Nav}" Click="Dynamics"/>
@@ -207,8 +208,9 @@
       </DockPanel>
      </Border>
      <Grid Grid.Row="1">
-      <wv:WebView2 x:Name="ResultsView" Visibility="Hidden" IsHitTestVisible="False" Focusable="False"/>
-      <wv:WebView2 x:Name="Shelf" Margin="-8000,0,8000,0" Visibility="Hidden" Focusable="False"/>
+      <wv:WebView2CompositionControl x:Name="ResultsView" Visibility="Hidden" IsHitTestVisible="False" Focusable="False"/>
+      <wv:WebView2CompositionControl x:Name="Shelf" Margin="-8000,0,8000,0" Visibility="Hidden" Focusable="False"/>
+      <wv:WebView2CompositionControl x:Name="CreatorBrowser" Width="1280" Height="900" Margin="-8000,0,8000,0" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Hidden" IsHitTestVisible="False" Focusable="False"/>
       <ScrollViewer x:Name="Feed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ScrollChanged="Moved">
        <StackPanel MaxWidth="736" Margin="17,6,17,12">
         <TextBlock x:Name="Duration" Foreground="{DynamicResource Muted}" FontSize="13" Text="正在处理…"/>
@@ -303,14 +305,45 @@
        <Grid Grid.Row="1" x:Name="FilePreview">
         <Grid.RowDefinitions><RowDefinition Height="49"/><RowDefinition/></Grid.RowDefinitions>
         <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="8,6">
-         <DockPanel>
+         <Grid>
+         <DockPanel x:Name="FileTools">
           <Button x:Name="FolderIcon" DockPanel.Dock="Right" Style="{StaticResource Glyph}" Click="Locate" Content="&#xE8B7;" ToolTip="查看程序所在文件夹"/>
           <Button x:Name="OpenFile" DockPanel.Dock="Right" Style="{StaticResource Pill}" Click="OpenClick" ToolTip="定位程序或展开代码" Margin="4,0"><StackPanel Orientation="Horizontal"><TextBlock x:Name="OpenGlyph" Style="{StaticResource Icon}" Text="&#xE8B7;" Margin="0,0,6,0"/><TextBlock x:Name="OpenLabel" Text="打开"/></StackPanel></Button>
           <Button x:Name="FindFile" DockPanel.Dock="Right" Style="{StaticResource Glyph}" Click="ShowCode" ToolTip="查看当前源文件" Content="&#xE8A5;"/>
           <Button DockPanel.Dock="Right" Margin="4,0" Style="{StaticResource Pill}" Click="CopyPreview" ToolTip="复制路径或当前代码" FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Content="&#xE8C8;   &#xE70D;"/>
           <Button HorizontalAlignment="Left" Style="{StaticResource Pill}" Click="TabMenu"><TextBlock x:Name="Crumb" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Text="…   /  outputs  /  ThreadView.exe"/></Button>
          </DockPanel>
+         <DockPanel x:Name="CreatorTools" Visibility="Collapsed">
+          <Button x:Name="CreatorPosts" Style="{StaticResource Pill}" DockPanel.Dock="Right" Click="OpenCreatorPosts" ToolTip="查看 UP 主动态" Content="动态"/>
+          <Button x:Name="CreatorSort" Style="{StaticResource Pill}" DockPanel.Dock="Right" Click="SortCreator" Margin="4,0" Padding="9,4"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE8CB;" FontSize="12" Margin="0,0,5,0"/><TextBlock x:Name="SortLabel" Text="时间"/></StackPanel></Button>
+          <Button x:Name="CreatorVideos" Style="{StaticResource Pill}" DockPanel.Dock="Right" Click="OpenCreatorVideos" Margin="0,0,2,0" ToolTip="展开 UP 主投稿列表" FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Content="&#xE8C8;  &#xE70D;" AutomationProperties.Name="UP 主投稿"/>
+          <Button x:Name="CreatorPath" HorizontalAlignment="Left" Style="{StaticResource Pill}" Click="CreatorBack" Margin="0,0,4,0"><TextBlock x:Name="CreatorCaption" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/></Button>
+         </DockPanel>
+         </Grid>
         </Border>
+        <DockPanel Grid.Row="1" x:Name="CreatorPane" Visibility="Collapsed" Margin="8,4,6,6">
+         <Border x:Name="CreatorSearchBox" DockPanel.Dock="Top" Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource SurfaceLine}" BorderThickness="1" CornerRadius="10" Margin="3,5,5,6">
+          <DockPanel Margin="9,3,4,3">
+           <Button Style="{StaticResource Glyph}" Content="&#xE721;" DockPanel.Dock="Right" Click="RunCreatorSearch" ToolTip="搜索 UP 主"/>
+           <Grid>
+            <TextBox x:Name="CreatorQuery" MaxLength="200" KeyDown="CreatorKey" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" FontSize="13"/>
+            <TextBlock Style="{StaticResource Minor}" Margin="2,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" x:Name="CreatorHint" Text="昵称、UID 或空间链接"/>
+           </Grid>
+          </DockPanel>
+         </Border>
+         <DockPanel DockPanel.Dock="Top" Margin="3,0,4,2">
+          <Button Style="{StaticResource Glyph}" x:Name="CreatorCloseButton" DockPanel.Dock="Right" Content="&#xE8BB;" Click="CloseCreatorClick" ToolTip="收起 UP 面板" FontSize="11" Width="24"/>
+          <Button Style="{StaticResource Glyph}" x:Name="RefreshCreator" DockPanel.Dock="Right" Content="&#xE72C;" Click="RefreshCreatorClick" ToolTip="刷新" FontSize="12" Width="25"/>
+          <Button Style="{StaticResource Glyph}" x:Name="CreatorEye" DockPanel.Dock="Right" Content="&#xE7B3;" Click="CreatorMaskClick" ToolTip="显示或隐藏标题" Width="25" FontSize="13"/>
+          <TextBlock Style="{StaticResource Minor}" x:Name="CreatorStatus" VerticalAlignment="Center" Margin="4,3" TextWrapping="Wrap"/>
+         </DockPanel>
+         <ScrollViewer x:Name="CreatorScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,1,4,5">
+           <StackPanel x:Name="CreatorRows"/>
+           <Button x:Name="CreatorMore" Visibility="Collapsed" Margin="0,8" Content="加载更多" Click="CreatorMoreClick" Foreground="{DynamicResource Soft}"/>
+          </StackPanel>
+         </ScrollViewer>
+        </DockPanel>
         <StackPanel Grid.Row="1" x:Name="BinaryHint" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,0">
          <Path Stroke="{DynamicResource Soft}" StrokeThickness="1.5" StrokeLineJoin="Round" HorizontalAlignment="Center" Margin="0,0,0,17" Data="M3 2 Q3 0 6 0 L16 0 23 7 23 20 Q23 23 20 23 L6 23 Q3 23 3 20 Z M15 0 L15 6 Q15 8 17 8 L23 8"/>
          <TextBlock Text="暂不支持预览二进制文件" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>

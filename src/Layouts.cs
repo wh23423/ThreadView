@@ -13,7 +13,7 @@ public partial class Shell
     sealed record LayoutSlot(string Name,int Width,double X,double Y,int Height=0,int DockWidth=0,int DockHeight=0){
         public int VideoHeight()=>Height>0?Height:(int)Math.Round(Width/VideoRatio);
     }
-    sealed record LayoutSettings(int Current, LayoutSlot[] Slots, bool Dim,bool Hold,bool Avoid);
+    sealed record LayoutSettings(int Current, LayoutSlot[] Slots, bool Dim,bool Hold,bool Avoid,bool RememberDim=false);
     LayoutSlot[] slots=[new("浏览",224,0,.09),new("专注",640,.5,.5)];
     int currentSlot;
     LayoutSlot ActiveSlot=>slots[currentSlot];
@@ -33,7 +33,7 @@ public partial class Shell
             try{
                 var data=JsonSerializer.Deserialize<LayoutSettings>(File.ReadAllText(LayoutFile));
                 if(data is {Current:0 or 1,Slots.Length:2}&&data.Slots.All(ValidSlot)){
-                    slots=data.Slots;currentSlot=data.Current;dim=data.Dim;holdDefault=data.Hold;avoidInput=data.Avoid;return;
+                    slots=data.Slots;currentSlot=data.Current;dim=data.RememberDim&&data.Dim;holdDefault=data.Hold;avoidInput=data.Avoid;return;
                 }
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException){}
         }
@@ -41,7 +41,7 @@ public partial class Shell
             var settings=File.ReadAllLines(File.Exists(PreviewFile)?PreviewFile:Path.Combine(Site.Root,"preview.txt"));
             if(settings.Length<3)return;
             if(int.TryParse(settings[0],out var w)&&w is >= MinPreviewWidth and <=16384)previewWidth=w;
-            dim=settings[1]=="dim";holdDefault=settings[2]=="hold";
+            dim=false;holdDefault=settings[2]=="hold";
             if(settings.Length>=5&&ReadFraction(settings[3],out var x)&&ReadFraction(settings[4],out var y))anchor=new(x,y);
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException){}
     }
@@ -49,7 +49,7 @@ public partial class Shell
         try{
             Directory.CreateDirectory(Site.Root);
             var temp=LayoutFile+".tmp";
-            File.WriteAllText(temp,JsonSerializer.Serialize(new LayoutSettings(currentSlot,slots,dim,holdDefault,avoidInput)));
+            File.WriteAllText(temp,JsonSerializer.Serialize(new LayoutSettings(currentSlot,slots,dim,holdDefault,avoidInput,true)));
             File.Move(temp,LayoutFile,true);
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException){Info("无法保存布局，当前设置仅在本次运行有效");}
         WindowLayout();

@@ -39,7 +39,7 @@ internal static class Site
 }
 internal sealed class Passport : Window
 {
-    readonly WebView2 view=new();
+    readonly WebView2CompositionControl view=new();
     readonly TextBlock label=new(){VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,10,0)};
     bool closed;
     public Passport(CoreWebView2Environment environment,Shell shell)

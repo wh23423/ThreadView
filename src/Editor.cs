@@ -33,7 +33,7 @@ public partial class Shell
         if(covered)return;code=!code;CodePalette();Redraw();Header();DrawHistory();Info(lastStatus);
     }
     void Redraw(){
-        if(personal)DrawShelf();else DrawCards();
+        if(personal)DrawShelf();else DrawCards();if(CreatorActive&&!creatorLoading)DrawCreator(false);
     }
     static string Compact(string s,int max=100){
         string line=string.Join(" ",s.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));
@@ -64,7 +64,7 @@ public partial class Shell
         return body;
     }
     void FileStart(string file,string label,string fn,int count){
-        Rows.Children.Clear();EndCode.Children.Clear();number=0;
+        ForgetStats(Feed);Rows.Children.Clear();EndCode.Children.Clear();number=0;
         PromptBox.Visibility=SummaryBar.Visibility=code?No:Yes;
         FileBar.Visibility=code?Yes:No;FileTab.Text=file+".ts";
         MaskButton.Content=Masked?"显示标题":"隐藏标题";
@@ -91,16 +91,21 @@ public partial class Shell
         }
         RenderSource();
     }
-    void RecordLine(string method,string title,string author,string duration,Action click,string? detail=null){
+    void RecordLine(string method,string title,string author,string duration,Action click,string? detail=null,string? url=null){
         var hint=title+"\n"+author+"  "+duration;
         if(code){
             var row=Line(Rows,click,detail??hint);
+            void VideoMetrics(){
+                if(url!=null&&row.Parent is DockPanel panel&&panel.Parent is Button host)
+                    CodeStats(row,new Clip(title,author,duration,url),Feed,host);
+            }
             Token(row,"  ");Token(row,Masked?"resolve":method,"Method");Token(row,"(");
             if(Masked){
                 int i=recordIndex++;
                 Token(row,i.ToString(),"Numeric");Token(row,", ");
                 var key=(uint)StringComparer.Ordinal.GetHashCode(title+"|"+author);
-                Token(row,Quote("ref_"+key.ToString("x8")),"Literal");Token(row,"),");
+                Token(row,Quote(url!=null?ShortTitle(title):"ref_"+key.ToString("x8")),"Literal");
+                row.Inlines.LastInline!.Tag="video-title";Token(row,"),");
                 var preview=Text("  // "+Compact(title,85)+(author.Length>0?"    ·    "+author:""),"Note",13.5);
                 preview.Visibility=No;
                 if(row.Parent is DockPanel parent && parent.Parent is Button button){
@@ -109,12 +114,12 @@ public partial class Shell
                     button.Click+=(_,_)=>{row.Visibility=Yes;preview.Visibility=No;};
                     button.MouseLeave+=(_,_)=>{row.Visibility=Yes;preview.Visibility=No;};
                 }
-                return;
+                VideoMetrics();return;
             }
-            Token(row,Quote(title,39),"Literal");
+            Token(row,Quote(title,39),"Literal");row.Inlines.LastInline!.Tag="video-title";
             if(author.Length>0){Token(row,", ");Token(row,Quote(author,15),"Numeric");}
             Token(row,"),");
-            if(duration.Length>0)Token(row,"  // "+duration,"Note");
+            if(url!=null)VideoMetrics();else if(duration.Length>0)Token(row,"  // "+duration,"Note");
         }else{
             var stack=new StackPanel();
             stack.Children.Add(Text(title,"Ink",14));stack.Children.Add(Text(author+"    "+duration,"Muted",12));
@@ -125,7 +130,7 @@ public partial class Shell
     void DrawCards(){
         if(personal)return;
         FileStart(keyword!=""?"results":listUrl==Popular?"trending":"index",Section.Text,"register",cards.Count);
-        foreach(var clip in cards)RecordLine("register",clip.Title,clip.Author,clip.Time,()=>Open(clip));
+        foreach(var clip in cards)RecordLine("register",clip.Title,clip.Author,clip.Time,()=>Open(clip),url:clip.Url);
         FileEnd();
     }
     void SyncPanels(){
