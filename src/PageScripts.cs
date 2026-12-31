@@ -47,7 +47,14 @@ static class PageScripts
         html.tv-mini #bilibili-player .bpx-player-primary-area{height:100%!important}
         html,body{overflow:hidden!important;min-width:0!important;background:#101010!important}
         #bilibili-player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;z-index:2147483645!important;background:#111!important}
-        #bilibili-player .bpx-player-container{width:100%!important;height:100%!important;min-width:0!important;min-height:0!important}
+        /* Scrolling to comments puts the site's player in a draggable, fixed-position
+           mini mode. Keep it inside our preview even when the site writes inline offsets. */
+        #bilibili-player .bpx-player-container{
+          position:relative!important;inset:0!important;margin:0!important;transform:none!important;
+          width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+          max-width:none!important;max-height:none!important;box-sizing:border-box!important;
+          border-radius:0!important;box-shadow:none!important;transition:none!important
+        }
         #bilibili-player .bpx-player-video-wrap video{object-fit:contain!important}
         html.tv-stretch #bilibili-player video{object-fit:fill!important;width:100%!important;height:100%!important}
         body *:not(:has(#bilibili-player)):not(#bilibili-player):not(#bilibili-player *){visibility:hidden!important}
