@@ -112,8 +112,9 @@ public partial class Shell
                 if(data.Items.Length==0)continue;
                 var items=data.Items.Where(v=>MediaLink.Clean(v.Url)!=null&&!string.IsNullOrWhiteSpace(v.Title)).ToArray();
                 if(items.Length==0)continue;
+                RememberVisit();
                 if(personal)LeaveShelf();
-                keyword=text;page=number;listUrl=url;lastScroll=0;future=null;
+                keyword=text;page=number;listUrl=url;lastScroll=0;
                 cards.Clear();AddRows(items);Section.Text="搜索结果  ·  第 "+number+" 页";
                 RenderList();Feed.ScrollToTop();return;
             }

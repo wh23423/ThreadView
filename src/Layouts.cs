@@ -111,7 +111,7 @@ public partial class Shell
         if(mediaReady&&!held)AddCommand(menu,threadOpen?"收起评论":"查看评论",()=>ToggleComments(sender,e),"\uE8BD","Ctrl+J");
         AddCommand(menu,"声音与弹幕设置…",()=>OpenSettings(1),"\uE713");
         AddCommand(menu,"隐藏浮窗",Conceal,"\uE890","F7");
-        AddCommand(menu,"关闭视频",()=>GoBack(),"\uE8BB","Alt+←");
+        AddCommand(menu,"关闭视频",()=>GoBack(),"\uE8BB");
         ShowSurface(menu);
     }
     void PreviewOptions(object s,RoutedEventArgs e){
@@ -145,7 +145,7 @@ public partial class Shell
             if(CompactPlayer&&mediaReady)AddCommand(menu,"在中间展开画面",()=>FullClick(s,e),"\uE740");
             if(CompactPlayer&&Minimal&&CanSee){
                 if(mediaReady&&!held)AddCommand(menu,threadOpen?"收起评论":"查看评论",()=>ToggleComments(s,e),"\uE8BD","Ctrl+J");
-                AddCommand(menu,"关闭视频",()=>GoBack(),"\uE8BB","Alt+←");
+                AddCommand(menu,"关闭视频",()=>GoBack(),"\uE8BB");
             }
         }
         ShowSurface(menu);

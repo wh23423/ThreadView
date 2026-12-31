@@ -1,5 +1,5 @@
 <Window x:Class="ThreadView.Shell" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
- Title="ThreadView · 0.10.0" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
+ Title="ThreadView · 0.11.0" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
  FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI" FontSize="14" Background="{DynamicResource SideBg}" Foreground="{DynamicResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" PreviewKeyDown="Keys">
  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="34" GlassFrameThickness="0" ResizeBorderThickness="6" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
  <Window.Resources>
@@ -128,7 +128,7 @@
   <DockPanel LastChildFill="False">
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0" WindowChrome.IsHitTestVisibleInChrome="True">
     <Button Style="{StaticResource Glyph}" x:Name="LeftSwitch" ToolTip="切换侧栏  Ctrl+B" Click="LeftClick"><Path Stroke="{DynamicResource Muted}" StrokeThickness="1" Data="M2 0 H10 Q12 0 12 2 V9 Q12 11 10 11 H2 Q0 11 0 9 V2 Q0 0 2 0 Z M4 0 V11"/></Button>
-    <Button x:Name="BackBtn" Style="{StaticResource Glyph}" Click="GoBack" ToolTip="返回  Alt+←" FontSize="11" Content="&#xE76B;"/>
+    <Button x:Name="BackBtn" Style="{StaticResource Glyph}" Click="HistoryBack" ToolTip="返回  Alt+←" FontSize="11" Content="&#xE76B;"/>
     <Button x:Name="ForwardBtn" Style="{StaticResource Glyph}" Click="ForwardClick" ToolTip="前进" FontSize="11" Content="&#xE76C;"/>
     <Button Style="{StaticResource MenuText}" Click="FileMenu" Content="文件"/>
     <Button Style="{StaticResource MenuText}" Click="EditMenu" Content="编辑"/>
@@ -235,7 +235,7 @@
         <Border Background="{DynamicResource CodeBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="11" Padding="0,0,0,10">
          <StackPanel>
           <DockPanel x:Name="FileBar" Margin="14,6,8,6">
-           <Button x:Name="MaskButton" DockPanel.Dock="Right" Click="MaskClick" FontSize="12" Padding="7,4" Foreground="{DynamicResource Muted}" ToolTip="显示或隐藏标题  Ctrl+M">显示标题</Button>
+           <Button x:Name="MaskButton" DockPanel.Dock="Right" Click="MaskClick" Style="{StaticResource Glyph}" AutomationProperties.Name="切换标题显示" Content="&#xE7B3;" ToolTip="显示或隐藏标题  Ctrl+M"/>
            <Button Style="{StaticResource Glyph}" Click="CopyCode" DockPanel.Dock="Right" Content="&#xE8C8;" ToolTip="复制代码"/>
            <TextBlock x:Name="FileTab" VerticalAlignment="Center" Foreground="{DynamicResource Soft}" Text="TypeScript" FontSize="12"/>
            <TextBlock x:Name="CountLabel" DockPanel.Dock="Right" Style="{StaticResource Minor}" Margin="5,0" VerticalAlignment="Center"/>
@@ -394,7 +394,7 @@
    <Border x:Name="MiniControls" Background="{DynamicResource SurfaceBg}" BorderBrush="{DynamicResource SurfaceLine}" BorderThickness="1" CornerRadius="11" Visibility="Collapsed">
     <Grid>
      <DockPanel VerticalAlignment="Top" Margin="4,3,4,0" Height="26">
-       <Button x:Name="MiniClose" Style="{StaticResource Glyph}" Width="27" Height="26" FontSize="12" DockPanel.Dock="Right" ToolTip="关闭预览  Alt+←" Content="&#xE8BB;" Click="GoBack"/>
+       <Button x:Name="MiniClose" Style="{StaticResource Glyph}" Width="27" Height="26" FontSize="12" DockPanel.Dock="Right" ToolTip="关闭预览" Content="&#xE8BB;" Click="GoBack"/>
        <Button x:Name="MiniMore" Style="{StaticResource Glyph}" Width="27" Height="26" FontSize="13" DockPanel.Dock="Right" ToolTip="更多操作与布局  F6" Click="MiniOptions" Content="&#xE712;"/>
        <Button x:Name="MiniSound" Style="{StaticResource Glyph}" Width="25" Height="26" FontSize="12" DockPanel.Dock="Right" ToolTip="切换静音" Content="&#xE74F;" Click="ToggleSound"/>
        <Button x:Name="MiniDanmaku" Width="28" Height="26" FontSize="13" Padding="0" DockPanel.Dock="Right" Click="ToggleDanmaku" Content="弹" AutomationProperties.Name="开关弹幕"/>
@@ -437,6 +437,16 @@
       <Thumb x:Name="BottomRight" Style="{StaticResource ResizeHandle}" Grid.Row="1" Width="30" HorizontalAlignment="Right" Cursor="SizeNWSE" AutomationProperties.Name="拖动右下角缩放" Tag="M 4,8 L 8,4 M 0,8 L 8,0"/>
      </Grid>
    <wv:WebView2CompositionControl x:Name="Browser" Visibility="Hidden" DefaultBackgroundColor="#181818"/>
+  </Grid>
+  <Grid x:Name="PhotoOverlay" Grid.Row="1" Visibility="Collapsed" Background="#E0101113" Panel.ZIndex="200" KeyboardNavigation.TabNavigation="Cycle">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
+   <Image x:Name="LargePhoto" Grid.Column="1" Margin="0,24,0,56" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+   <TextBlock x:Name="PhotoMessage" Grid.Column="1" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+   <Button x:Name="PhotoRetry" Grid.Column="1" Content="重新加载" Click="RetryPhoto" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,78,0,0" Style="{StaticResource Pill}"/>
+   <TextBlock x:Name="PhotoPosition" Grid.Column="1" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,18"/>
+   <Button x:Name="PhotoPrev" Style="{StaticResource Glyph}" Foreground="White" Content="&#xE76B;" Click="PrevPhoto" ToolTip="上一张  ←"/>
+   <Button x:Name="PhotoNext" Grid.Column="2" Style="{StaticResource Glyph}" Foreground="White" Content="&#xE76C;" Click="NextPhoto" ToolTip="下一张  →"/>
+   <Button x:Name="PhotoClose" Grid.Column="2" Style="{StaticResource Glyph}" Foreground="White" Content="&#xE8BB;" Click="PhotoCloseClick" ToolTip="关闭  Esc" VerticalAlignment="Top" Margin="0,16"/>
   </Grid>
  </Grid>
 </Window>

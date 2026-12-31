@@ -19,11 +19,7 @@ public partial class Shell {
     bool readingStats;
     DateTime statsResume;
 
-    static string ShortTitle(string title){
-        string line=Compact(title,80);
-        var parts=new StringInfo(line);
-        return (parts.LengthInTextElements>10?parts.SubstringByTextElements(0,10)+"…":line)+".ts";
-    }
+    static string RecordAlias(string key)=>"ref_"+StringComparer.Ordinal.GetHashCode(key).ToString("x8");
     static string ShortCount(long? value)=>value switch{
         null=>"–",>=1000000=>(value.Value/1000000d).ToString("0.##",CultureInfo.InvariantCulture)+"m",
         >=1000=>(value.Value/1000d).ToString("0.#",CultureInfo.InvariantCulture)+"k",_=>value.Value.ToString()
@@ -56,9 +52,9 @@ public partial class Shell {
         t.Inlines.Add(run);
         AttachStats(scroll,host,item.Url,item.Title,m=>{
             run.Text=(scroll==SourceView?"    // ":"  // ")+Summary(m);
-            if(item.Title=="视频"&&!string.IsNullOrWhiteSpace(m?.Title))
+            if(!Masked&&item.Title=="视频"&&!string.IsNullOrWhiteSpace(m?.Title))
                 if(t.Inlines.OfType<Run>().FirstOrDefault(x=>x.Tag as string=="video-title") is Run token)
-                    token.Text=Quote(Masked?ShortTitle(m.Title):m.Title,Masked?24:39);
+                    token.Text=Quote(m.Title,39);
         });
     }
     void ForgetStats(ScrollViewer scroll)=>statRows.RemoveAll(x=>x.Scroll==scroll);

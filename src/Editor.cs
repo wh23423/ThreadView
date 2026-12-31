@@ -9,13 +9,11 @@ using System.Windows.Media;
 namespace ThreadView;
 public partial class Shell
 {
-    bool code=true,maskTitles;
+    bool code=true,maskTitles=true;
     bool Masked=>code&&maskTitles;
-    string MaskFile=>Path.Combine(Site.Root,"compact.txt");
     void MaskClick(object s,RoutedEventArgs e){
         if(covered)return;
-        code=true;maskTitles=!maskTitles;
-        try{File.WriteAllText(MaskFile,maskTitles?"1":"0");}catch{}
+        maskTitles=!Masked;code=true;
         CodePalette();Redraw();Header();DrawHistory();Info(lastStatus);
     }
     static readonly FontFamily Mono=new("Cascadia Mono, Consolas, Microsoft YaHei UI");
@@ -67,7 +65,6 @@ public partial class Shell
         ForgetStats(Feed);Rows.Children.Clear();EndCode.Children.Clear();number=0;
         PromptBox.Visibility=SummaryBar.Visibility=code?No:Yes;
         FileBar.Visibility=code?Yes:No;FileTab.Text=file+".ts";
-        MaskButton.Content=Masked?"显示标题":"隐藏标题";
         FileDetail.Text=Masked?"src / workspace":label;CountLabel.Text=count+" items";
         FilterBar.Visibility=personal?Yes:No;PresentFile(file,label,count);
         if(!code)return;
@@ -103,8 +100,7 @@ public partial class Shell
             if(Masked){
                 int i=recordIndex++;
                 Token(row,i.ToString(),"Numeric");Token(row,", ");
-                var key=(uint)StringComparer.Ordinal.GetHashCode(title+"|"+author);
-                Token(row,Quote(url!=null?ShortTitle(title):"ref_"+key.ToString("x8")),"Literal");
+                Token(row,Quote(RecordAlias(url??(title+"|"+author))),"Literal");
                 row.Inlines.LastInline!.Tag="video-title";Token(row,"),");
                 var preview=Text("  // "+Compact(title,85)+(author.Length>0?"    ·    "+author:""),"Note",13.5);
                 preview.Visibility=No;
@@ -129,7 +125,7 @@ public partial class Shell
     }
     void DrawCards(){
         if(personal)return;
-        FileStart(keyword!=""?"results":listUrl==Popular?"trending":"index",Section.Text,"register",cards.Count);
+        FileStart(keyword!=""?"results":listUrl==Popular?"trending":"index",keyword!=""?"搜索结果  ·  第 "+page+" 页":listUrl==Popular?"热门排行":"今日推荐","register",cards.Count);
         foreach(var clip in cards)RecordLine("register",clip.Title,clip.Author,clip.Time,()=>Open(clip),url:clip.Url);
         FileEnd();
     }

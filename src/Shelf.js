@@ -7,14 +7,17 @@
      window.scrollTo(0,document.documentElement.scrollHeight);return true;
    }
    const Items=[];
+   window.__tvAlbumPending=false;
+   const album=/*album*/;
    for (const node of all('.bili-dyn-item')){
      const author=txt(node,'.bili-dyn-title__text'), body=node.querySelector('.bili-dyn-item__body');
      if(!author||!body)continue;
      const video=body.querySelector('a[href*="/video/BV"],a[href*="/video/av"]');
      const desc=body.innerText?.trim()||body.textContent?.trim()||'';
      const title=txt(body,'.bili-dyn-card-video__title,.bili-dyn-card-article__title,.bili-dyn-content__orig__desc,.bili-rich-text')||desc.split('\n')[0]||'图片动态';
-     Items.push({Title:title.slice(0,300),Author:author,Time:txt(node,'.bili-dyn-time'),Url:video?.href||'',Body:desc.slice(0,8000)});
+     Items.push({Pictures:album(body),Title:title.slice(0,300),Author:author,Time:txt(node,'.bili-dyn-time'),Url:video?.href||'',Body:desc.slice(0,8000)});
    }
+   if(window.__tvAlbumPending)return null;
    return {Items,Next:true,Login:!!document.querySelector('.mini-style-body'),Empty:!!document.querySelector('.bili-dyn-list-empty')?.offsetHeight};
  }
  if(location.origin!=='https://space.bilibili.com'||!location.pathname.includes('/favlist'))return null;

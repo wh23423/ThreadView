@@ -43,13 +43,16 @@
                 Body:bio.slice(0,220),Image:card.querySelector('img.bili-avatar-face')?.src||''});
         }
     }else if(posts){
+        window.__tvAlbumPending=false;
+        const album=/*album*/;
         for(const node of all('.bili-dyn-item')){
             const body=node.querySelector('.bili-dyn-item__body');if(!body)continue;
             const content=(body.innerText||body.textContent||'').trim();
             const title=text('.bili-dyn-card-video__title,.dyn-card-opus__title,.bili-dyn-card-article__title,.bili-rich-text',body)||content.split('\n')[0]||'图片动态';
             const link=body.querySelector('a.bili-dyn-card-video')||body.querySelector(video);
-            Items.push({Title:title.slice(0,250),Body:content.slice(0,8000),Meta:text('.bili-dyn-time',node).slice(0,80),Url:link?.href||''});
+            Items.push({Pictures:album(body),Title:title.slice(0,250),Body:content.slice(0,8000),Meta:text('.bili-dyn-time',node).slice(0,80),Url:link?.href||''});
         }
+        if(window.__tvAlbumPending)return null;
     }else{
         for(const card of all(home?'.video-section .bili-video-card':'.bili-video-card')){
             const a=card.querySelector(video),title=text('.bili-video-card__title',card)||a?.title;

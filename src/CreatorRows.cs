@@ -69,15 +69,22 @@ public partial class Shell {
                     DockPanel.SetDock(copy,Dock.Right);row.Children.Add(copy);
                     button.ToolTip=item.Title+"\n"+url;
                     button.Click+=(_,_)=>Open(new Clip(item.Title,creatorName,item.Duration,url),true);
-                }else{
-                    button.ToolTip="展开或收起动态正文";
-                    var body=Text(item.Body.Length>0?item.Body:item.Title,"Soft");
-                    body.FontFamily=FontFamily;body.TextWrapping=TextWrapping.Wrap;body.Visibility=No;
-                    body.Margin=new(29,4,9,12);DockPanel.SetDock(body,Dock.Bottom);row.Children.Add(body);
-                    button.Click+=(_,_)=>body.Visibility=body.Visibility==Yes?No:Yes;
+                }
+                if(url==null||item.Pictures.Length>0){
+                    var body=PostDetail(item.Body.Length>0?item.Body:item.Title,item.Pictures,29);
+                    DockPanel.SetDock(body,Dock.Bottom);row.Children.Add(body);
+                    void Toggle()=>body.Visibility=body.Visibility==Yes?No:Yes;
+                    if(url==null){
+                        button.ToolTip="展开或收起动态";
+                        button.Click+=(_,_)=>Toggle();
+                    }else{
+                        var expand=new Button{Style=(Style)Resources["Glyph"],Content="\uEB9F",ToolTip="查看配图"};
+                        expand.Click+=(_,_)=>Toggle();DockPanel.SetDock(expand,Dock.Right);row.Children.Add(expand);
+                    }
+                    if(item.Pictures.Length>0)meta.Text+="   ·   "+item.Pictures.Length+" 张";
                 }
                 if(Masked){
-                    string id=url==null?"post_"+index:ShortTitle(item.Title);
+                    string id=url==null?"post_"+index:RecordAlias(url);
                     var line=Text("");Token(line,url==null?"read":"open","Method");Token(line,"(");
                     Token(line,Quote(id),"Literal");Token(line,")");
                     lines.Children.Add(line);title.Visibility=No;

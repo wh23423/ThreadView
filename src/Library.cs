@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using Microsoft.Web.WebView2.Core;
 namespace ThreadView;
 internal record Folder(string Name,string Count,int Index,bool Selected);
-internal record Post(string Title,string Author,string Time,string Url,string Body);
+internal record Post(string Title,string Author,string Time,string Url,string Body,string[]? Pictures=null);
 internal sealed class LibraryData {
     public Post[] Items{get;set;}=[];
     public Folder[] Folders{get;set;}=[];
@@ -15,14 +15,14 @@ internal sealed class LibraryData {
     public int Page{get;set;}=1;
 }
 public partial class Shell {
-    static readonly string LibraryScript=Script("Shelf");
+    static readonly string LibraryScript=Script("Shelf").Replace("/*album*/",Script("Album"));
     const string MyProfile="""
     (()=>{if(location.origin!=='https://www.bilibili.com')return null;
       return document.querySelector('.header-avatar-wrap a[href*="space.bilibili.com/"],a.header-entry-mini[href*="space.bilibili.com/"],.header-entry-mini a[href*="space.bilibili.com/"]')?.pathname.match(/^\/(\d+)/)?.[1]||null})()
     """;
     CoreWebView2? shelfWeb;
     Task<CoreWebView2>? prepareShelf;
-    bool personal,dynamicFeed,videoOnly;
+    bool personal,dynamicFeed,videoOnly,shelfDetached;
     LibraryData library=new();
     Folder? folder;
     string rootSearch="";
@@ -38,7 +38,7 @@ public partial class Shell {
     void FolderRoot(object s,RoutedEventArgs e){
         if(covered||busy)return;
         if(CompactPlayer)GoBack();
-        folder=null;lastScroll=rootOffset;Filter.Text=rootSearch;ShowShelf(false);
+        RememberVisit();folder=null;lastScroll=rootOffset;Filter.Text=rootSearch;ShowShelf(false);
     }
     void ClearFilter(object s,RoutedEventArgs e)=>Filter.Clear();
     void FilterChanged(object s,TextChangedEventArgs e){
@@ -50,12 +50,18 @@ public partial class Shell {
     }
     void ShelfPage(int offset){
         if(!dynamicFeed&&folder==null)return;
+        if(!dynamicFeed&&!shelfDetached)RememberVisit();
+        if(shelfDetached){
+            if(folder!=null)_=FetchShelf("folder",folder);else OpenShelf(dynamicFeed);
+            return;
+        }
         _=FetchShelf(dynamicFeed?"more":offset>0?"next":"prev",null);
     }
     void OpenShelf(bool dyn){
         if(env==null||!ready||covered)return;
         if(playing||native){rightOn=null;wide=false;}
-        Stop();BeginPage();blank=false;keyword="";page=1;pendingScroll=0;current=null;
+        if(!personal||dynamicFeed!=dyn||folder!=null||playing||CreatorActive)RememberVisit();
+        shelfDetached=false;Stop();BeginPage();blank=false;keyword="";page=1;pendingScroll=0;current=null;
         listUrl=dyn?"https://t.bilibili.com/":"https://space.bilibili.com/";
         library=new();cards.Clear();Rows.Children.Clear();lastScroll=0;folder=null;videoOnly=false;
         Filter.Clear();personal=true;dynamicFeed=dyn;rootSearch="";rootOffset=0;
@@ -84,7 +90,8 @@ public partial class Shell {
             shelfWeb=await prepareShelf;
             if(Gone())return;
             bool dyn=dynamicFeed;
-            if(action=="load"){
+            bool reconnect=shelfDetached;
+            if(action=="load"||reconnect){
                 shelfWeb.Stop();
                 if(dyn)shelfWeb.Navigate("https://t.bilibili.com/");
                 else{
@@ -115,6 +122,13 @@ public partial class Shell {
                 if(snap.Login){ShelfError("请先登录","从左下角登录 B 站后再查看。");return;}
                 if(!dyn){
                     if(snap.Folders.Length==0)continue;
+                    if(reconnect&&choice!=null){
+                        choice=snap.Folders.FirstOrDefault(f=>f.Name==choice.Name);
+                        if(choice==null){ShelfError("目录已更新","请刷新收藏夹。");return;}
+                        reconnect=false;shelfDetached=false;
+                        await shelfWeb.ExecuteScriptAsync("("+LibraryScript+")('folder',"+choice.Index+")");
+                        continue;
+                    }
                     if(choice!=null&&!snap.Folders.Any(f=>f.Index==choice.Index&&f.Selected))continue;
                     if(target>0&&snap.Page!=target)continue;
                     if(action!="load"&&snap.Items.Length==0&&i<(snap.Empty?4:12))continue;
@@ -125,7 +139,7 @@ public partial class Shell {
                     if(snap.Items.Length==0&&!snap.Empty)continue;
                     if(append){
                         int count=library.Items.Length;
-                        library.Items=library.Items.Concat(snap.Items).DistinctBy(x=>(x.Title,x.Author,x.Url)).ToArray();
+                        library.Items=library.Items.Concat(snap.Items).DistinctBy(x=>(x.Title,x.Author,x.Url,x.Pictures?.FirstOrDefault())).ToArray();
                         if(count==library.Items.Length&&i<9)continue;
                         if(count==library.Items.Length)library.Next=false;
                     }else library=snap;
@@ -157,22 +171,27 @@ public partial class Shell {
         bool Hit(string text)=>text.Contains(Filter.Text.Trim(),StringComparison.CurrentCultureIgnoreCase);
         if(root){
             var folders=library.Folders.Where(f=>Hit(f.Name)).ToList();
-            FileStart("collections",Section.Text,"folder",folders.Count);
+            FileStart("collections","收藏夹","folder",folders.Count);
             foreach(var f in folders)RecordLine("folder",f.Name,"",f.Count,()=>{
                 if(busy)return;if(CompactPlayer)GoBack();rootOffset=Feed.VerticalOffset;rootSearch=Filter.Text;
-                _=FetchShelf("folder",f);
+                RememberVisit();_=FetchShelf("folder",f);
             });
             if(folders.Count==0)Rows.Children.Add(Text("    // 未找到匹配的目录","Note"));
         }else{
             var items=library.Items.Where(p=>Hit(p.Title+" "+p.Author+" "+p.Body)&&(!videoOnly||MediaLink.Clean(p.Url)!=null)).ToArray();
-            FileStart(dynamicFeed?"activity":"bookmarks",Section.Text+(dynamicFeed?"":"   /   第 "+library.Page+" 页"),"entry",items.Length);
+            FileStart(dynamicFeed?"activity":"bookmarks",dynamicFeed?"关注动态":"收藏夹   /   "+folder?.Name+"   /   第 "+library.Page+" 页","entry",items.Length);
             foreach(var p in items){
                 var u=MediaLink.Clean(p.Url);
                 if(u!=null)RecordLine("entry",p.Title,p.Author,p.Time,()=>Open(new Clip(p.Title,p.Author,p.Time,u)),p.Title+"\n"+p.Author+"  "+p.Time+"\n"+Compact(p.Body,180),u);
-                else{
-                    var more=Text(p.Body.Length==0?"此条目不是可播放的普通视频。":p.Body);
-                    more.TextWrapping=TextWrapping.Wrap;more.Margin=new(55,6,15,16);more.Visibility=No;
-                    RecordLine("entry",p.Title,p.Author,p.Time,()=>more.Visibility=more.Visibility==Yes?No:Yes);
+                if(u==null||p.Pictures is {Length:>0}){
+                    int count=p.Pictures?.Length??0;
+                    var more=PostDetail(p.Body.Length==0&&count==0?"此条目不是可播放的普通视频。":p.Body,p.Pictures,55);
+                    void Toggle()=>more.Visibility=more.Visibility==Yes?No:Yes;
+                    if(u==null)RecordLine("entry",p.Title,p.Author,p.Time,Toggle);
+                    if(count>0){
+                        var link=Line(Rows,Toggle,"查看 "+count+" 张配图");
+                        Token(link,"  // assets["+count+"]","Note");
+                    }
                     Rows.Children.Add(more);
                 }
             }
@@ -182,6 +201,9 @@ public partial class Shell {
         Prev.Visibility=!root&&!dynamicFeed&&library.Prev?Yes:No;
         Next.Visibility=!root&&library.Next?Yes:No;
         Next.Content=dynamicFeed?"加载更多":"下一页";
+        if(shelfDetached&&!root){
+            Prev.Visibility=No;Next.Visibility=Yes;Next.Content="刷新列表";
+        }
         Next.IsEnabled=Prev.IsEnabled=!busy;
     }
 }

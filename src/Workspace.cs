@@ -14,7 +14,6 @@ public partial class Shell
     bool? rightOn;
     readonly Stopwatch pageClock=new();
     string fileName="index.ts", lastLabel="", openingFile="ThreadView.exe";
-    Clip? future;
     const string homeTask="检查入口文件和模块依赖";
     const string hotTask="按优先级整理任务列表";
     const string activeTask="同步项目变更记录";
@@ -70,12 +69,12 @@ public partial class Shell
         LayoutCreator();
         ArrangePreview();
         if(!right&&wide)wide=false;
-        ForwardBtn.IsEnabled=!covered&&future!=null;
+        UpdateTravel();
         DockBox.Visibility=covered?No:Yes;
         UpdateJump();
     }
     void BeginPage(){
-        pageClock.Restart();future=null;
+        pageClock.Restart();
     }
     void PresentFile(string file,string label,int count){
         fileName=file+".ts";lastLabel=label;
@@ -96,7 +95,7 @@ public partial class Shell
         Section.Text=Masked?"已生成 "+fileName+"，共 "+count+" 个条目。":label+"  ·  共 "+count+" 条";
         FileLink.Text="src/workspace/"+fileName;ProjectPath.Text="src / workspace / "+fileName;
         FileTab.Text="TypeScript";FileDetail.Text=fileName;
-        MaskButton.Content=Masked?"显示标题":"隐藏标题";
+        MaskButton.Content=Masked?"\uE7B3":"\uE890";
         CountLabel.Text="";
         ActiveSession.Text=Masked?SessionTitle:label;
         if(!playing&&!blank&&!covered)Heading.Text=ActiveSession.Text;
@@ -122,7 +121,6 @@ public partial class Shell
         rightOn=!ShowPanel;wide=false;WindowLayout();
     }
     void ExpandClick(object s,RoutedEventArgs e){wide=!wide;WindowLayout();}
-    void ForwardClick(object s,RoutedEventArgs e){if(!covered&&future is Clip clip){future=null;Open(clip);}}
     void GoToList(object s,RoutedEventArgs e){
         if(playing||native||blank)GoBack();else Feed.ScrollToTop();
     }
@@ -174,9 +172,11 @@ public partial class Shell
         if(covered||string.IsNullOrWhiteSpace(text))return;
         try{Clipboard.SetText(text);Info("已复制到剪贴板");}catch{Info("无法访问剪贴板，请重试。");}
     }
+    string CodeText()=>string.Join(Environment.NewLine,Lines().Select(l=>
+        string.Concat(l.body.Inlines.OfType<Run>().Select(run=>run.Text))));
     void CopyCode(object s,RoutedEventArgs e){
         if(!code||blank||covered)return;
-        CopyValue(string.Join(Environment.NewLine,Lines().Select(l=>l.body.Text)));
+        CopyValue(CodeText());
     }
     void CopyPreview(object s,RoutedEventArgs e){if(sourceOn)CopyCode(s,e);else CopyValue(Environment.ProcessPath);}
     void Locate(object s,RoutedEventArgs e){

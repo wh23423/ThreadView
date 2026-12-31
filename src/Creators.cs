@@ -12,6 +12,7 @@ internal sealed class CreatorItem {
     public string Id{get;set;}="";
     public string Title{get;set;}="";
     public string Body{get;set;}="";
+    public string[] Pictures{get;set;}=[];
     public string Image{get;set;}="";
     public string Meta{get;set;}="";
     public string Url{get;set;}="";
@@ -27,7 +28,7 @@ internal sealed class CreatorPage {
     public bool Blocked{get;set;}
 }
 public partial class Shell {
-    static readonly string CreatorScript=Script("Creators");
+    static readonly string CreatorScript=Script("Creators").Replace("/*album*/",Script("Album"));
     Task<CoreWebView2>? creatorInit;
     CoreWebView2? creatorWeb;
     string creatorMode="",creatorKey="",creatorName="";
@@ -35,7 +36,7 @@ public partial class Shell {
     int creatorTicket;
     CreatorPage creatorPage=new();
     CreatorPage? latestUploads;
-    bool creatorHome;
+    bool creatorHome,creatorDetached;
     // Keep recent successful lists in memory only. Never show one for a different UID.
     readonly Dictionary<(string Mode,string Uid,bool Popular),(CreatorPage Page,string Name,DateTime Until)> creatorCache=new();
     void CacheCreator(string mode,string uid,CreatorPage page){
@@ -64,9 +65,9 @@ public partial class Shell {
         }
         CreatorSearchBox.Visibility=CreatorSearching?Yes:No;
         CreatorCaption.Text=CreatorSearching?"UP 搜索":CreatorActive
-            ?(creatorFromSearch?"‹  ":"")+(creatorName.Length>0?creatorName:"UP 主页")
+            ?(creatorFromSearch?"‹  ":"")+(Masked?(creatorMode=="posts"?"activity.ts":"uploads.ts"):creatorName.Length>0?creatorName:"UP 主页")
             :"… / "+fileName;
-        CreatorPath.ToolTip=creatorFromSearch&&!CreatorSearching?"返回 UP 搜索结果":CreatorActive?"UP 搜索":"切换标签页";
+        CreatorPath.ToolTip=Masked&&CreatorActive&&creatorName.Length>0?creatorName:creatorFromSearch&&!CreatorSearching?"返回 UP 搜索结果":CreatorActive?"UP 搜索":"切换标签页";
         CreatorSort.Visibility=CreatorVideos.Visibility=CreatorPosts.Visibility=CreatorSearching?No:Yes;
         SortLabel.Text=creatorPopular?"播放量":"时间";
         CreatorSort.ToolTip=creatorPopular?"切换到最新发布":"切换到最多播放";
@@ -91,15 +92,17 @@ public partial class Shell {
         creatorPopular=creatorLocal=creatorFromSearch=false;
         latestUploads=null;creatorHome=false;creatorPage=new();ForgetStats(CreatorScroll);CreatorRows.Children.Clear();CreatorQuery.Clear();
     }
-    void CloseCreatorClick(object s,RoutedEventArgs e){CloseCreator();Header();}
+    void CloseCreatorClick(object s,RoutedEventArgs e){RememberVisit();CloseCreator();Header();}
     void CreatorBack(object s,RoutedEventArgs e){
         if(!CreatorActive){TabMenu(s,e);return;}
+        if(creatorFromSearch&&past.LastOrDefault()?.Creator?.Mode=="search"){Travel(false);return;}
         bool results=creatorFromSearch;
         SearchCreators(s,e);
         if(results&&CreatorQuery.Text.Trim().Length>0)RunCreatorSearch(s,e);
     }
     void SearchCreators(object s,RoutedEventArgs e){
         if(covered||closed||!ready||writing)return;
+        if(!CreatorSearching)RememberVisit();
         if(threadOpen)CloseThreads();
         if(!CreatorSearching){
             CancelCreator();creatorMode="search";creatorKey=creatorName="";
@@ -156,8 +159,10 @@ public partial class Shell {
         if(closed||covered||env==null||web==null||mode=="")return;
         bool same=creatorMode==mode&&key==creatorKey;
         bool sorting=same&&mode=="videos"&&popular!=creatorPopular;
+        if(!append&&(!same||sorting)&&!(CreatorSearching&&creatorKey==""&&mode=="search"))RememberVisit();
         var prior=same?creatorPage:new CreatorPage();
-        bool reuse=append||sorting&&!creatorLocal&&!creatorLoading&&prior.Items.Length>0;
+        bool reuse=!creatorDetached&&(append||sorting&&!creatorLocal&&!creatorLoading&&prior.Items.Length>0);
+        creatorDetached=false;
         if(sorting&&!popular&&creatorLocal&&latestUploads!=null){
             creatorPopular=creatorLocal=false;creatorPage=new CreatorPage{Items=latestUploads.Items,Name=latestUploads.Name};
             CreatorMore.Visibility=No;DrawCreator(true);LayoutCreator();return;
@@ -258,7 +263,7 @@ public partial class Shell {
                     if(unchanged&&!popular&&prior.Popular&&latest==null)break;
                 }
                 if(append){
-                    var combined=prior.Items.Concat(page.Items).DistinctBy(item=>(item.Id,item.Url,item.Title,item.Meta)).ToArray();
+                    var combined=prior.Items.Concat(page.Items).DistinctBy(item=>(item.Id,item.Url,item.Title,item.Meta,item.Pictures.FirstOrDefault())).ToArray();
                     if(combined.Length==prior.Items.Length){
                         if(i<12)continue;
                         CreatorStatus.Text="暂时没有更多内容，可重新加载。";return;

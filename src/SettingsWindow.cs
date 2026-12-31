@@ -59,7 +59,7 @@ internal sealed class SettingsWindow:Window
             tabs[i].HorizontalContentAlignment=HorizontalAlignment.Left;list.Children.Add(tabs[i]);
         }
         root.Children.Add(scroll);
-        pages[0].Children.Add(Line("点击键位后按键盘组合或鼠标侧键 1 / 2。仅在应用内生效。"));
+        pages[0].Children.Add(Line("点击键位后按键盘组合或鼠标侧键。未绑定时，侧键 1 后退、侧键 2 前进。仅在应用内生效。"));
         foreach(var (id,label) in Shortcuts.Actions){
             var key=ActionButton("",()=>BeginCapture(id));key.MinWidth=109;key.FontSize=13;
             buttons.Add(id,key);DockPanel.SetDock(key,Dock.Right);

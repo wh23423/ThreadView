@@ -107,7 +107,7 @@ public partial class Shell
         if(RenamePopup.IsOpen||Shortcuts.Side(e.ChangedButton,Keyboard.Modifiers) is not string combo)return;
         if(e.RoutedEvent==Mouse.PreviewMouseUpEvent){
             if(held&&!mouseHeld&&holdSide==e.ChangedButton){e.Handled=true;Conceal();}
-            else if(bindings.ContainsValue(combo))e.Handled=true;
+            else if(bindings.ContainsValue(combo)||Keyboard.Modifiers==ModifierKeys.None)e.Handled=true;
             return;
         }
         RunShortcut(combo,e,side:e.ChangedButton);
@@ -120,6 +120,18 @@ public partial class Shell
     }
     void RunShortcut(string combo,RoutedEventArgs e,Key key=Key.None,bool repeat=false,MouseButton? side=null){
         var id=bindings.FirstOrDefault(pair=>pair.Value==combo).Key;
+        id??=combo switch {
+            "鼠标侧键 1" or "BrowserBack"=>"Alt+←",
+            "鼠标侧键 2" or "BrowserForward"=>"Alt+→",
+            _=>null
+        };
+        if(ViewingPhotos&&id!="Ctrl+Shift+H"){
+            if(key==Key.Escape||id is "Alt+←" or "Esc")ClosePhotos();
+            else if(key==Key.Left)ShowPhoto(photoIndex-1);
+            else if(key==Key.Right)ShowPhoto(photoIndex+1);
+            else if(key is Key.Enter or Key.Space or Key.Tab)return;
+            e.Handled=true;return;
+        }
         if(id==null||covered&&id!="Ctrl+Shift+H")return;
         if(repeat){e.Handled=true;return;}
         if(held&&id is not ("Esc" or "Ctrl+Shift+H")){e.Handled=true;return;}
@@ -143,7 +155,7 @@ public partial class Shell
             case "Ctrl+K":FocusBox(this,e);break;
             case "Ctrl+N":New();break;
             case "Alt+→":ForwardClick(this,e);break;
-            case "Alt+←":GoBack();break;
+            case "Alt+←":Travel(false);break;
             default:return;
         }
         e.Handled=true;
@@ -154,7 +166,7 @@ public partial class Shell
             (LeftSwitch,"切换侧栏","Ctrl+B"),(BackBtn,"返回","Alt+←"),(ForwardBtn,"前进","Alt+→"),
             (SideSearch,"搜索","Ctrl+K"),(NewChatButton,"新聊天","Ctrl+N"),(RightToggle,"切换右栏","F4"),
             (Talk,"评论","Ctrl+J"),(MaskButton,"显示或隐藏标题","Ctrl+M"),(SearchButton,"搜索","Ctrl+K"),
-            (ViewButton,"切换代码或列表","Ctrl+L"),(CloseRight,"关闭右栏","F4"),(MiniClose,"关闭预览","Alt+←"),
+            (ViewButton,"切换代码或列表","Ctrl+L"),(CloseRight,"关闭右栏","F4"),
             (MiniChat,"评论","Ctrl+J"),(MiniPin,"固定或隐藏","F7"),(MiniSound,"切换静音","Ctrl+Shift+M")
         })element.ToolTip=label+"  "+Shortcut(id);
         PressBtn.ToolTip="按住此处或 "+Shortcut("F8")+" 预览，松开自动暂停、静音并隐藏";

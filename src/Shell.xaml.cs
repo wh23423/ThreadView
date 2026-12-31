@@ -29,7 +29,6 @@ public partial class Shell : Window
         Width=Math.Min(Width,SystemParameters.WorkArea.Width*.95);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height*.94);
         try{dark=!File.Exists(SettingsPath)||File.ReadAllText(SettingsPath)=="dark";}catch{}
-        try{maskTitles=!File.Exists(MaskFile)||File.ReadAllText(MaskFile)=="1";}catch{}
         PreviewMouseDown+=SideButton;PreviewMouseUp+=SideButton;
         CreatorQuery.TextChanged+=(_,_)=>CreatorHint.Visibility=CreatorQuery.Text.Length==0?Yes:No;
         RefreshBindings();InitPreview();InitAvoidance();appReady=true;Theme();
@@ -119,9 +118,9 @@ public partial class Shell : Window
         cards.Clear();Rows.Children.Clear();Header();Empty("正在加载"+(keyword==""?Section.Text:"搜索结果")+"…");
         Info("正在从 B 站读取内容");web.Navigate(listUrl);
     }
-    void Home(object? s=null,RoutedEventArgs? e=null){keyword="";page=1;listUrl=Site.Home;LoadList();}
-    void Hot(object s,RoutedEventArgs e){keyword="";page=1;listUrl=Popular;LoadList();}
-    void Search(int p){page=p;listUrl="https://search.bilibili.com/video?keyword="+Uri.EscapeDataString(keyword)+(p==1?"":"&page="+p);LoadList();}
+    void Home(object? s=null,RoutedEventArgs? e=null){if(playing||native||personal||blank||CreatorActive||listUrl!=Site.Home)RememberVisit();keyword="";page=1;listUrl=Site.Home;LoadList();}
+    void Hot(object s,RoutedEventArgs e){if(playing||native||personal||blank||CreatorActive||listUrl!=Popular)RememberVisit();keyword="";page=1;listUrl=Popular;LoadList();}
+    void Search(int p,string? term=null){RememberVisit();keyword=term??keyword;page=p;listUrl="https://search.bilibili.com/video?keyword="+Uri.EscapeDataString(keyword)+(p==1?"":"&page="+p);LoadList();}
     void PagePrev(object s,RoutedEventArgs e){if(CompactPlayer&&!personal&&keyword!=""&&page>1){Lookup(keyword,page-1);return;}if(CompactPlayer)GoBack();if(personal){ShelfPage(-1);return;}if(page>1)Search(page-1);}
     async void PageNext(object s,RoutedEventArgs e){
         if(web==null||busy||covered)return;
@@ -262,8 +261,9 @@ public partial class Shell : Window
     }
     void Open(Clip clip,bool keepCreator=false){
         if(web==null||covered)return;
+        if(!playing||native||clip.Url!=current?.Url||CreatorActive&&!keepCreator)RememberVisit();
         if(!keepCreator)CloseCreator();
-        StopPreview();CloseThreads();wide=false;future=null;
+        StopPreview();CloseThreads();wide=false;
         Shelf.Visibility=Visibility.Hidden;
         if(!playing&&!native)lastScroll=Feed.VerticalOffset;
         generation++;HideWeb();web.Stop();blank=native=false;playing=busy=true;
@@ -276,14 +276,14 @@ public partial class Shell : Window
         if(closed||covered||web==null)return;
         if(MediaLink.Clean(address) is string u){Open(new Clip("视频","","",u));return;}
         if(new Uri(address).Host=="passport.bilibili.com"){SignIn();return;}
-        CloseCreator();StopPreview();native=true;blank=false;Header();web.IsMuted=true;web.Navigate(address);
+        RememberVisit();CloseCreator();StopPreview();native=true;blank=false;Header();web.IsMuted=true;web.Navigate(address);
     }
     void GoBack(object? s=null,RoutedEventArgs? e=null){
         if(covered||!ready)return;
         if(!playing&&!native&&!blank&&personal){if(folder!=null)FolderRoot(this,new());else Home();return;}
         if(!playing&&!native&&!blank){if(listUrl!=Site.Home)Home();return;}
         if(CompactPlayer)lastScroll=Feed.VerticalOffset;
-        if(playing&&current!=null)future=current;
+        RememberVisit();
         bool same=playing||native;
         Stop();rightOn=null;wide=false;blank=false;
         if(same&&personal){ShowShelf(false);return;}
@@ -302,7 +302,7 @@ public partial class Shell : Window
             }else if(personal){GoBack();}else LoadList();
         }else{
             if(personal&&!playing){Popup(shelfWeb?.Source is string url&&Site.Allowed(url)?url:Site.Home);return;}
-            CloseCreator();StopPreview();CloseThreads();native=true;Header();Notice.Visibility=No;Browser.Visibility=Yes;Info("原网页   ·   验证完成后可返回主题");
+            RememberVisit();CloseCreator();StopPreview();CloseThreads();native=true;Header();Notice.Visibility=No;Browser.Visibility=Yes;Info("原网页   ·   验证完成后可返回主题");
             if(web.Source=="about:blank"||string.IsNullOrEmpty(web.Source))web.Navigate(playing?videoUrl:listUrl);
             else if(Site.IsContent(web.Source))try{await web.ExecuteScriptAsync(PageScripts.Unfocus);}catch{}
         }
@@ -314,7 +314,8 @@ public partial class Shell : Window
     }
     void New(object? s=null,RoutedEventArgs? e=null){
         if(covered||!ready)return;
-        LeaveShelf();Stop();blank=true;future=null;Header();RenderSource();Empty("我们要做什么？","可以搜索关键词、输入 BV 号或粘贴站内链接。");Query.Clear();Query.Focus();Info("新建会话");
+        if(!blank||CreatorActive)RememberVisit();
+        LeaveShelf();Stop();blank=true;Header();RenderSource();Empty("我们要做什么？","可以搜索关键词、输入 BV 号或粘贴站内链接。");Query.Clear();Query.Focus();Info("新建会话");
     }
     void FocusBox(object s,RoutedEventArgs e){if(!covered){Query.Focus();Query.SelectAll();SetInput(true);}}
     void InputChanged(object s,TextChangedEventArgs e){if(Hint==null||Arrow==null)return;Hint.Visibility=Wave.Visibility=Query.Text.Length==0?Yes:No;Arrow.Visibility=Query.Text.Length==0?No:Yes;}
@@ -329,14 +330,14 @@ public partial class Shell : Window
         if(val.Contains("://")||val.Length>160){Info("请使用 BV 号、B 站普通视频链接或 160 字以内的搜索词。");return;}
         EndInput();Query.Clear();
         if(CompactPlayer){Lookup(val,1);return;}
-        keyword=val;Search(1);
+        Search(1,val);
     }
     void SignIn(){
         if(env==null||covered)return;
         if(web!=null)web.IsMuted=true;
         LeaveShelf();Stop();blank=true;Empty("请在登录窗口完成操作");
         new Passport(env,this){Owner=this}.ShowDialog();
-        if(!closed){AccountState(false);stats.Clear();creatorCache.Clear();statToken++;recent.Clear();History.Children.Clear();Home();}
+        if(!closed){AccountState(false);recent.Clear();History.Children.Clear();Home();ResetVisits();}
     }
     void Manage(object s,RoutedEventArgs e){
         if(covered||web==null)return;
@@ -345,9 +346,9 @@ public partial class Shell : Window
     }
     async void Logout(){
             if(web==null||!ShowPanelDialog("退出当前账号？","这会清除 ThreadView 的本机登录状态、站点缓存和本次会话记录。其他浏览器不受影响。",true))return;
-            LeaveShelf();Stop();blank=true;recent.Clear();History.Children.Clear();cards.Clear();Rows.Children.Clear();Query.Clear();Empty("正在清除本机站点数据…");
+            ResetVisits();LeaveShelf();Stop();blank=true;recent.Clear();History.Children.Clear();cards.Clear();Rows.Children.Clear();Query.Clear();Empty("正在清除本机站点数据…");
             IsEnabled=false;
-            try{await web.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllProfile);AccountState(false);Home();}
+            try{await web.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllProfile);AccountState(false);Home();ResetVisits();}
             catch{Empty("未能清除全部数据","请重新打开后重试。");}finally{IsEnabled=true;}
     }
     bool wasWeb,wasNotice;
@@ -356,7 +357,7 @@ public partial class Shell : Window
     void CoverClick(object s,RoutedEventArgs e){if(covered)Restore();else Cover();}
     async void Cover(){
         if(covered||web==null)return;
-        CloseCreator();CancelLookup();RenamePopup.IsOpen=false;if(activeMenu!=null)activeMenu.IsOpen=false;
+        ClosePhotos();CloseCreator();CancelLookup();RenamePopup.IsOpen=false;if(activeMenu!=null)activeMenu.IsOpen=false;
         if(CompactPlayer)Conceal();else previewEpoch++;
         covered=true;generation++;threadStamp++;reading=false;
         wasWeb=Browser.Visibility==Yes;wasNotice=Notice.Visibility==Yes;oldMessage=Message.Text;oldDetail=Detail.Text;oldActions=Actions.Visibility==Yes;
