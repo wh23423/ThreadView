@@ -21,7 +21,7 @@ public partial class Shell {
             CreatorScroll.VerticalOffset,CreatorStatus.Text.Replace(" · 刷新后可继续加载","")):null,
         native&&web!=null&&Site.Allowed(web.Source)?web.Source:null);
     void UpdateTravel(){
-        BackBtn.IsEnabled=!covered&&(past.Count>0||ViewingPhotos);
+        BackBtn.IsEnabled=!covered&&(past.Count>0||ViewingPhotos||VideoPanelOpen);
         ForwardBtn.IsEnabled=!covered&&!ViewingPhotos&&ahead.Count>0;
     }
     void ResetVisits(){
@@ -38,6 +38,7 @@ public partial class Shell {
     void Travel(bool forward){
         if(closed||!ready||web==null||covered||held||writing||traveling)return;
         if(ViewingPhotos){if(!forward)ClosePhotos();return;}
+        if(VideoPanelOpen&&!forward){CloseVideoPanelClick(this,new());return;}
         var from=forward?ahead:past;
         if(from.Count==0)return;
         var destination=from[^1];from.RemoveAt(from.Count-1);

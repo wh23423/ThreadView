@@ -14,6 +14,7 @@ public partial class Shell
     void MaskClick(object s,RoutedEventArgs e){
         if(covered)return;
         maskTitles=!Masked;code=true;
+        if(VideoPanelOpen)SetVideoNames(!Masked);
         CodePalette();Redraw();Header();DrawHistory();Info(lastStatus);
     }
     static readonly FontFamily Mono=new("Cascadia Mono, Consolas, Microsoft YaHei UI");
@@ -28,7 +29,7 @@ public partial class Shell
         ViewButton.Content=code?"TypeScript  高亮":"文字列表";
     }
     void ToggleCode(object s,RoutedEventArgs e){
-        if(covered)return;code=!code;CodePalette();Redraw();Header();DrawHistory();Info(lastStatus);
+        if(covered)return;code=!code;if(VideoPanelOpen)SetVideoNames(!Masked);CodePalette();Redraw();Header();DrawHistory();Info(lastStatus);
     }
     void Redraw(){
         if(personal)DrawShelf();else DrawCards();if(CreatorActive&&!creatorLoading)DrawCreator(false);

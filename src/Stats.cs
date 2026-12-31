@@ -9,7 +9,8 @@ using Microsoft.Web.WebView2.Core;
 namespace ThreadView;
 
 public partial class Shell {
-    sealed record Metrics(long? Date,long? Views,long? Likes,long? Coins,string? Title,bool Limited);
+    sealed record Metrics(long? Date=null,long? Views=null,long? Likes=null,long? Coins=null,string? Title=null,bool Limited=false,
+        long? Favorites=null,long? Shares=null,long? Replies=null,long? Danmaku=null,string? Owner=null,int? Pages=null,string? Bvid=null);
     sealed record StatRow(string Id,FrameworkElement Host,ScrollViewer Scroll,Action<Metrics?> Update);
     static readonly string StatsScript=Script("Stats");
     readonly List<StatRow> statRows=new();
@@ -76,6 +77,18 @@ public partial class Shell {
         }
         return null;
     }
+    async Task<Metrics?> ReadMetrics(CoreWebView2 view,string id,int token,bool details,Func<bool> stale){
+        string script="("+StatsScript+")("+JsonSerializer.Serialize(id)+","+token+","+(details?"true":"false")+")";
+        var data=await view.ExecuteScriptAsync(script);
+        var channel=details?"window.__tvDetailStats":"window.__tvStats";
+        for(int i=0;data=="false"&&i<21;i++){
+            await Task.Delay(250);
+            if(closed||covered||stale())return null;
+            data=await view.ExecuteScriptAsync(channel+"?.token==="+token+"?("+channel+".result||false):null");
+        }
+        if(data=="null")return null;
+        return data=="false"?new Metrics():JsonSerializer.Deserialize<Metrics>(data);
+    }
     async void ReadNextStat(object? sender,EventArgs args){
         if(closed||covered||readingStats||native||busy||!IsVisible||DateTime.UtcNow<statsResume)return;
         try{
@@ -84,18 +97,8 @@ public partial class Shell {
             if(row==null||StatsView() is not {} view)return;
             readingStats=true;
             int token=++statToken;
-            string script="("+StatsScript+")("+JsonSerializer.Serialize(row.Id)+","+token+")";
-            var data=await view.ExecuteScriptAsync(script);
-            if(data=="false"){
-                for(int i=0;i<21;i++){
-                    await Task.Delay(250);
-                    if(closed||covered||token!=statToken)return;
-                    data=await view.ExecuteScriptAsync("window.__tvStats?.token==="+token+"?(window.__tvStats.result||false):null");
-                    if(data!="false")break;
-                }
-            }
-            if(closed||covered||token!=statToken||data=="null")return;
-            var metrics=data=="false"?null:JsonSerializer.Deserialize<Metrics>(data);
+            var metrics=await ReadMetrics(view,row.Id,token,false,()=>token!=statToken);
+            if(closed||covered||token!=statToken||metrics==null)return;
             bool ok=metrics?.Date!=null||metrics?.Views!=null;
             if(ok)statFailures=0;
             else if(metrics?.Limited==true||++statFailures>=3){statsResume=DateTime.UtcNow.AddMinutes(2);statFailures=0;}

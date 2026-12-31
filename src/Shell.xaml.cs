@@ -152,6 +152,7 @@ public partial class Shell : Window
     void Navigation(object? sender,CoreWebView2NavigationStartingEventArgs e){
         if(e.Cancel||closed)return;
         activeNavigation=e.NavigationId;
+        HideVideoPanel();
         if(e.Uri=="about:blank")return;
         if(covered){e.Cancel=true;return;}
         if(playing&&threadOpen)CloseThreads();

@@ -42,7 +42,7 @@ public partial class Shell
         if(PressBtn.IsMouseCaptured)PressBtn.ReleaseMouseCapture();
     }
     void StopPreview(){
-        CancelLookup();CancelGesture();previewEpoch++;previewError="";ReleaseHold();
+        HideVideoPanel();CancelLookup();CancelGesture();previewEpoch++;previewError="";ReleaseHold();
         if(mini)sourceOn=previousSource;
         mini=hiddenPreview=mediaReady=false;
     }

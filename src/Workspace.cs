@@ -128,7 +128,7 @@ public partial class Shell
     }
     void ShowCode(object s,RoutedEventArgs e){
         if(covered)return;
-        CloseCreator();
+        HideVideoPanel();CloseCreator();
         if(threadOpen)ToggleComments(s,e);
         
         if(!code)ToggleCode(s,e);
@@ -136,7 +136,7 @@ public partial class Shell
     }
     void ShowBinary(object s,RoutedEventArgs e){
         if(covered)return;
-        CloseCreator();
+        HideVideoPanel();CloseCreator();
         if(threadOpen)ToggleComments(s,e);
         
         sourceOn=false;rightOn=true;WindowLayout();

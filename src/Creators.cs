@@ -59,6 +59,9 @@ public partial class Shell {
         FileTools.Visibility=CreatorToolbar?No:Yes;
         CreatorTools.Visibility=CreatorToolbar?Yes:No;
         CreatorPane.Visibility=CreatorActive?Yes:No;
+        if(VideoPanelOpen&&!CanInspectVideo)HideVideoPanel();
+        if(VideoPanelOpen)BinaryHint.Visibility=SourceView.Visibility=No;
+        CreatorPath.SetResourceReference(ForegroundProperty,VideoPanelOpen?"Link":"Ink");
         if(CreatorActive){
             BinaryHint.Visibility=SourceView.Visibility=No;
             if(!threadOpen)TabLabel.Text=CreatorSearching?"users.ts":creatorMode=="posts"?"activity.ts":"uploads.ts";
@@ -67,7 +70,7 @@ public partial class Shell {
         CreatorCaption.Text=CreatorSearching?"UP 搜索":CreatorActive
             ?(creatorFromSearch?"‹  ":"")+(Masked?(creatorMode=="posts"?"activity.ts":"uploads.ts"):creatorName.Length>0?creatorName:"UP 主页")
             :"… / "+fileName;
-        CreatorPath.ToolTip=Masked&&CreatorActive&&creatorName.Length>0?creatorName:creatorFromSearch&&!CreatorSearching?"返回 UP 搜索结果":CreatorActive?"UP 搜索":"切换标签页";
+        CreatorPath.ToolTip=Masked&&CreatorActive&&creatorName.Length>0?creatorName:creatorFromSearch&&!CreatorSearching?"返回 UP 搜索结果":CreatorActive?"UP 搜索":VideoPanelOpen?"收起视频参数":"查看当前视频参数";
         CreatorSort.Visibility=CreatorVideos.Visibility=CreatorPosts.Visibility=CreatorSearching?No:Yes;
         SortLabel.Text=creatorPopular?"播放量":"时间";
         CreatorSort.ToolTip=creatorPopular?"切换到最新发布":"切换到最多播放";
@@ -94,7 +97,7 @@ public partial class Shell {
     }
     void CloseCreatorClick(object s,RoutedEventArgs e){RememberVisit();CloseCreator();Header();}
     void CreatorBack(object s,RoutedEventArgs e){
-        if(!CreatorActive){TabMenu(s,e);return;}
+        if(!CreatorActive){ToggleVideoPanel(s,e);return;}
         if(creatorFromSearch&&past.LastOrDefault()?.Creator?.Mode=="search"){Travel(false);return;}
         bool results=creatorFromSearch;
         SearchCreators(s,e);

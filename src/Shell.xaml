@@ -1,5 +1,5 @@
 <Window x:Class="ThreadView.Shell" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
- Title="ThreadView · 0.12.0" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
+ Title="ThreadView · 0.12.1" Width="1580" Height="945" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen"
  FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI" FontSize="14" Background="{DynamicResource SideBg}" Foreground="{DynamicResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" PreviewKeyDown="Keys">
  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="34" GlassFrameThickness="0" ResizeBorderThickness="6" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
  <Window.Resources>
@@ -345,6 +345,32 @@
           </StackPanel>
          </ScrollViewer>
         </DockPanel>
+        <ScrollViewer x:Name="VideoPanel" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+         <StackPanel Margin="14,9,14,14">
+          <DockPanel>
+           <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Width="25" FontSize="11" Click="CloseVideoPanelClick" Content="&#xE8BB;" ToolTip="收起视频参数"/>
+           <Button DockPanel.Dock="Right" x:Name="CopyVideoUrl" Style="{StaticResource Glyph}" Width="26" FontSize="13" Click="CopyVideoLink" Content="&#xE8C8;" ToolTip="复制当前视频链接"/>
+           <Button DockPanel.Dock="Right" x:Name="VideoEye" Style="{StaticResource Glyph}" Width="26" FontSize="13" Click="VideoEyeClick" Content="&#xE7B3;" ToolTip="显示标题与 UP 主"/>
+           <TextBlock x:Name="VideoId" FontFamily="Cascadia Mono, Consolas" Foreground="{DynamicResource Blue}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+          <TextBlock x:Name="VideoTitle" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="21" Margin="0,5,0,0"/>
+          <TextBlock x:Name="VideoByline" Style="{StaticResource Minor}" Margin="0,4,0,10" TextWrapping="Wrap"/>
+          <Border Background="{DynamicResource CodeBg}" CornerRadius="9" Padding="10,7" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+           <UniformGrid x:Name="VideoNumbers" Columns="2"/>
+          </Border>
+          <DockPanel Margin="0,14,0,4">
+           <TextBlock Text="播放进度" Style="{StaticResource Minor}"/>
+           <TextBlock x:Name="VideoClock" FontFamily="Cascadia Mono, Consolas" FontSize="13" TextAlignment="Right"/>
+          </DockPanel>
+          <Border Background="{DynamicResource Line}" Height="3" CornerRadius="1.5" ClipToBounds="True">
+           <Grid><Grid.ColumnDefinitions><ColumnDefinition x:Name="VideoElapsed" Width="0*"/><ColumnDefinition x:Name="VideoRemaining" Width="*"/></Grid.ColumnDefinitions>
+            <Border Background="{DynamicResource Link}" CornerRadius="1.5"/>
+           </Grid>
+          </Border>
+          <TextBlock x:Name="VideoFormat" Style="{StaticResource Minor}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+          <Button x:Name="RetryVideoInfo" Visibility="Collapsed" HorizontalAlignment="Left" Padding="0,8" Foreground="{DynamicResource Link}" Click="RetryVideoInfoClick" Content="参数未完整加载，点击重试"/>
+         </StackPanel>
+        </ScrollViewer>
         <StackPanel Grid.Row="1" x:Name="BinaryHint" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,0">
          <Path Stroke="{DynamicResource Soft}" StrokeThickness="1.5" StrokeLineJoin="Round" HorizontalAlignment="Center" Margin="0,0,0,17" Data="M3 2 Q3 0 6 0 L16 0 23 7 23 20 Q23 23 20 23 L6 23 Q3 23 3 20 Z M15 0 L15 6 Q15 8 17 8 L23 8"/>
          <TextBlock Text="暂不支持预览二进制文件" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
